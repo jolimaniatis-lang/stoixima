@@ -1,0 +1,52 @@
+name: collect
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: collect
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: github-pages
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Έλεγχοι
+        run: python3 tests/test_all.py
+      - name: Προηγούμενη βάση
+        run: |
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git fetch -q --depth=1 origin data
+            git worktree add -q data FETCH_HEAD
+          else mkdir data; fi
+          rm -f data/.git
+          git worktree prune
+      - name: Συλλογή και ανάλυση
+        run: python3 collect.py data
+      - name: Αποθήκευση βάσης
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp -r data /tmp/d && cd /tmp/d && git init -q -b data
+          git config user.name collect && git config user.email collect@users.noreply.github.com
+          git add -A && git commit -q -m data
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+      - name: Σελίδα
+        run: |
+          mkdir site && cp -r index.html app.js sw.js manifest.webmanifest icons fonts data site/
+          rm -f site/data/base.sqlite
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - uses: actions/deploy-pages@v4

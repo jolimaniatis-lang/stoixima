@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ζυγαριά</title><meta name="description" content="Αποδόσεις, στατιστικά και ανάλυση αγώνων">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Ζυγαριά">
+<meta name="theme-color" content="#f1f3f7" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#141a26" media="(prefers-color-scheme:dark)">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png">
+<style>
+@font-face{font-family:M;src:url(fonts/manrope-greek-wght-normal.woff2);font-weight:200 800;unicode-range:U+0370-03FF}
+@font-face{font-family:M;src:url(fonts/manrope-latin-wght-normal.woff2);font-weight:200 800;unicode-range:U+0000-024F,U+2000-206F}
+@font-face{font-family:C;src:url(fonts/fira-sans-extra-condensed-greek-700-normal.woff2);font-weight:700;unicode-range:U+0370-03FF}
+@font-face{font-family:C;src:url(fonts/fira-sans-extra-condensed-latin-700-normal.woff2);font-weight:700;unicode-range:U+0000-024F,U+2000-206F}
+:root{color-scheme:light dark;--bg:#f1f3f7;--card:#fff;--ink:#172033;--mut:#586277;--line:#d9dee8;--acc:#2b46b8;--on:#fff;--pro:#0b6b57;--con:#a8431f;--track:#e3e7ef}
+@media(prefers-color-scheme:dark){:root{--bg:#141a26;--card:#1d2535;--ink:#eef1f7;--mut:#a5afc2;--line:#303a4e;--acc:#a9b9ff;--on:#141a26;--pro:#6fd3b9;--con:#f2a07d;--track:#303a4e}}
+*{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--ink);font:500 16px/1.45 M,system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(32px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+main{max-width:720px;margin:auto;padding:0 16px}button,summary,a{color:inherit;font:inherit;-webkit-tap-highlight-color:transparent}button{border:0;background:none;cursor:pointer;text-align:left}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:6px}
+h1{font:700 34px/1 C,sans-serif;padding:20px 0 4px}h2{font:700 24px/1.1 C,sans-serif;margin:32px 0 10px}h3{font-size:14px;font-weight:700;color:var(--mut);margin:22px 0 6px}
+.mut{color:var(--mut);font-size:14px}.row{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:6px 16px}.row::-webkit-scrollbar{display:none}
+.chip{min-height:44px;padding:0 16px;border-radius:12px;background:var(--card);white-space:nowrap;font-weight:700;font-size:15px}.chip[aria-pressed=true]{background:var(--acc);color:var(--on)}
+.g{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;width:100%;min-height:68px;padding:11px 0;border-top:1px solid var(--line)}.g:disabled{cursor:default}.g b{display:block;font-weight:700;line-height:1.3}
+.t{font:700 20px/1 C}.o{display:flex;gap:6px}.o span{min-width:44px;padding:7px 5px;text-align:center;border-radius:8px;background:var(--card);font-weight:700;font-size:15px}
+.sc{font:700 22px/1.2 C;text-align:right}
+.back{min-height:48px;font-weight:700;color:var(--acc)}.vs{font:700 38px/1.02 C,sans-serif;overflow-wrap:anywhere}
+.f{display:grid;grid-template-columns:92px 1fr;gap:12px;padding:11px 0;border-top:1px solid var(--line);font-size:15px}.f b{font-size:14px;color:var(--mut)}.f i{font-style:normal;display:block;font-size:13px;font-weight:700;color:var(--acc)}
+details{background:var(--card);border-radius:12px;margin-bottom:8px}summary{list-style:none;cursor:pointer;padding:12px 14px;min-height:56px}summary::-webkit-details-marker{display:none}
+.s{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:baseline}.s b{font-weight:700}.s .odd{font:700 24px/1 C}.odd small{font:600 13px M;margin-left:5px}.dn{color:var(--pro)}.up{color:var(--con)}
+.beam{grid-column:1/3;position:relative;height:6px;border-radius:3px;background:var(--track);margin:9px 0 3px}.beam i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--mut)}.beam u{position:absolute;top:-4px;width:4px;height:14px;margin-left:-2px;border-radius:2px;background:var(--acc);box-shadow:0 0 0 2px var(--card)}
+.s .mut{grid-column:1/3}.why{padding:0 14px 14px;font-size:15px}.why h4{font-size:14px;margin:8px 0 2px}.why ul{padding-left:18px}.why li{margin:3px 0}
+table{width:100%;border-collapse:collapse;font-size:15px}td{padding:9px 0;border-top:1px solid var(--line)}td:nth-child(n+2){text-align:right;font-weight:700;padding-left:14px}thead td{border:0;font-weight:700;font-size:14px;color:var(--mut)}
+.two{display:grid;gap:0 28px}@media(min-width:620px){.two{grid-template-columns:1fr 1fr}}.w{display:inline-block;width:22px;font-weight:800}.note{background:var(--card);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:14px;line-height:1.5}
+</style></head><body><main id="app" aria-live="polite"><h1>Ζυγαριά</h1><p class="mut">Φορτώνουν οι αγώνες</p></main><script src="app.js"></script></body></html>

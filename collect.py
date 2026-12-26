@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Συλλογή από το 365scores -> βάση SQLite -> αρχεία JSON για την εφαρμογή. Μόνο βασική βιβλιοθήκη, χωρίς κλειδί.
+Χρήση: collect.py <φάκελος εξόδου>. Κάθε εκτέλεση: σημερινοί/επόμενοι αγώνες, ανάλυση, και λίγες παλιές ημέρες για να γεμίζει η βάση."""
+import json, os, sqlite3, sys, time, urllib.parse, urllib.request
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+import model
+
+ATH, BASE = ZoneInfo("Europe/Athens"), "https://webws.365scores.com/web/"
+DEEP, BACK_DAYS, HISTORY = int(os.environ.get("DEEP", 60)), int(os.environ.get("BACK_DAYS", 30)), 365
+NAMES = {3: "Σύνολο γκολ", 7: "Ποιος σκοράρει πρώτος", 12: "Σκοράρουν και οι δύο", 14: "Διπλή ευκαιρία", 9: "Σύνολο γκολ, πρώτο ημίχρονο", 5: "Αποτέλεσμα πρώτου ημιχρόνου", 1: "Τελικό αποτέλεσμα", 11: "Ασιατικό χάντικαπ",
+         15: "Νικητής χωρίς ισοπαλία", 137: "Κόρνερ", 126: "Ακριβές σκορ", 127: "Ακριβές σκορ ημιχρόνου", 144: "Ο γηπεδούχος δεν δέχεται γκολ", 145: "Ο φιλοξενούμενος δεν δέχεται γκολ", 143: "Πέναλτι στον αγώνα",
+         141: "Κάρτες", 142: "Κόκκινη κάρτα", 139: "Σουτ στην εστία", 140: "Οφσάιντ", 33: "Νικητής", 34: "Σύνολο πόντων", 35: "Χάντικαπ πόντων"}
+# ελληνικά ονόματα όπου η πηγή δίνει λατινικά (μόνο βέβαιες αντιστοιχίες)
+GR = {"Olympiacos": "Ολυμπιακός", "Olympiakos": "Ολυμπιακός", "Panathinaikos": "Παναθηναϊκός", "PAOK": "ΠΑΟΚ", "AEK": "ΑΕΚ", "AEK Athens": "ΑΕΚ", "Aris": "Άρης", "AS Aris": "Άρης",
+      "Crvena Zvezda": "Ερυθρός Αστέρας", "Valencia": "Βαλένθια", "Fenerbahçe": "Φενέρμπαχτσε", "BC Dubai": "Ντουμπάι", "Barcelona": "Μπαρτσελόνα", "Real Madrid": "Ρεάλ Μαδρίτης",
+      "Hapoel Tel Aviv": "Χάποελ Τελ Αβίβ", "Zalgiris Kaunas": "Ζαλγκίρις Κάουνας", "KK Partizan": "Παρτιζάν", "Efes": "Αναντολού Εφές", "Besiktas": "Μπεσίκτας", "Paris": "Παρί",
+      "Bologna": "Βίρτους Μπολόνια", "ASVEL Villeurbanne": "Βιλερμπάν", "Bayern Munich": "Μπάγερν Μονάχου", "Maccabi Tel Aviv": "Μακάμπι Τελ Αβίβ", "Milano": "Αρμάνι Μιλάνο",
+      "Baskonia Vitoria": "Μπασκόνια", "Monaco": "Μονακό", "As Karditsas": "Καρδίτσα", "Kolossos Rhodes": "Κολοσσός Ρόδου", "Peristeri": "Περιστέρι", "Iraklis": "Ηρακλής",
+      "Maroussi Honda": "Μαρούσι", "Mykonos": "Μύκονος", "Promitheas Patras": "Προμηθέας Πάτρας", "Panionios Betsson": "Πανιώνιος", "Πανιώνιος Betsson": "Πανιώνιος", "Thira": "Θήρα",
+      "Zaon Kifisias": "ΖΑΟΝ Κηφισιάς", "Markopoulos": "Μαρκόπουλο", "OFA Apollonios": "Απολλώνιος", "Παναθηναϊκός Α.Ο.": "Παναθηναϊκός", "Π.Α.Ο.Κ.": "ΠΑΟΚ", "Ο.Φ.Η": "ΟΦΗ",
+      "Kifisia": "Κηφισιά", "Kalamata": "Καλαμάτα", "Volos NFC": "Βόλος", "St. Gilloise": "Ουνιόν Σεν Ζιλουάζ", "Torreense": "Τορεένσε", "Celje": "Τσέλιε", "Viktoria Plzen": "Βικτόρια Πλζεν",
+      "FC Ararat-Armenia": "Αραράτ-Αρμενία", "ASP Thetis": "Θέτις",
+      "Α.Ο.Φλοίσβος": "Φλοίσβος", "Α.Ο.Φοίνικας Σύρου": "Φοίνικας Σύρου", "Α.Ο.Π. Κηφισιάς": "Κηφισιά", "Α.Ο.Καλαμάτα": "Καλαμάτα", "Α.Σ.Άρης": "Άρης"}
+RETURN = {"Early": "αρχές", "Mid": "μέσα", "Late": "τέλη"}
+MONTH = dict(zip("January February March April May June July August September October November December".split(), "Ιανουαρίου Φεβρουαρίου Μαρτίου Απριλίου Μαΐου Ιουνίου Ιουλίου Αυγούστου Σεπτεμβρίου Οκτωβρίου Νοεμβρίου Δεκεμβρίου".split()))
+
+def greek(o):
+    if "competitorNum" in o or "mainCompetitionId" in o: o["name"] = GR.get(o.get("name"), o.get("name"))
+    return o
+
+def get(path, **q):
+    q.update(appTypeId=5, langId=39, timezoneName="Europe/Athens", userCountryId=21)
+    req = urllib.request.Request(BASE + path + "?" + urllib.parse.urlencode(q), headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
+    time.sleep(.35)
+    with urllib.request.urlopen(req, timeout=25) as r: return json.load(r, object_hook=greek)
+
+def opened(path):
+    db = sqlite3.connect(path)
+    db.executescript("""
+    create table if not exists games(id integer primary key, sport int, at text, comp int, hid int, home text, hs int, aid int, away text, as_ int);
+    create index if not exists g_at on games(sport, at);
+    create table if not exists odds(game int, line text, opt int, at text, odd real);
+    create index if not exists o_g on odds(game, line, opt);
+    create table if not exists players(comp int, player int, team int, name text, stat text, value text, at text, primary key(comp, player, stat));
+    create table if not exists absences(game int, player int, team int, name text, reason text, primary key(game, player));
+    create table if not exists days(d text primary key);""")
+    return db
+
+def row(g):
+    """Τελειωμένος αγώνας -> γραμμή βάσης· None αν δεν παίχτηκε κανονικά."""
+    h, a = g["homeCompetitor"], g["awayCompetitor"]
+    if g.get("statusGroup") != 4 or h.get("score", -1) < 0 or a.get("score", -1) < 0 or g.get("statusText") in ("Ακυρώθηκε", "Αναβλήθηκε", "Επιδικάζω", "Διακόπηκε"): return None
+    return (g["id"], g["sportId"], g["startTime"][:16], g["competitionId"], h["id"], h["name"], int(h["score"]), a["id"], a["name"], int(a["score"]))
+
+def save(db, games): db.executemany("insert or replace into games values(?,?,?,?,?,?,?,?,?,?)", [r for r in map(row, games) if r and r[1] in (1, 2)])
+
+def lines(raw):
+    out = []
+    for l in raw:
+        os_ = [{"num": o["num"], "name": o["name"], "odd": o["rate"]["decimal"], "open": (o.get("originalRate") or {}).get("decimal"), "lead": o.get("lead")} for o in l.get("options", []) if (o.get("rate") or {}).get("decimal", 0) > 1]
+        if not os_ or len(os_) != len(l["options"]): continue
+        x = {"type": l["lineTypeId"], "name": NAMES.get(l["lineTypeId"], l["lineType"]["name"]), "opt": l.get("internalOption"), "options": os_}
+        L = model.line_of(x)
+        for o in os_:
+            if o["name"] in ("Κάτω από", "Πάνω από") and L is not None: o["name"] += " " + model.num(L)
+            if o["name"] == "V": o["name"] = x["opt"]
+            if o["name"] == "Οχι": o["name"] = "Όχι"
+        out.append(x)
+    return out
+
+def missing(game):
+    names, out = {p["id"]: p.get("name") for p in game.get("members", [])}, []
+    for s in ("homeCompetitor", "awayCompetitor"):
+        for p in (game[s].get("lineups") or {}).get("members", []):
+            if p.get("status") not in (3, 5) or not names.get(p["id"]): continue
+            i = p.get("injury") or p.get("suspension") or {}
+            back = (i.get("expectedReturn") or "").split()
+            out.append({"id": p["id"], "team": game[s]["id"], "name": names[p["id"]], "doubt": p["status"] == 5, "reason": i.get("reason") or "",
+                        "back": f"{RETURN[back[0]]} {MONTH[back[1]]}" if len(back) == 3 and back[0] in RETURN and back[1] in MONTH else "",
+                        "info": "; ".join(x["text"] for x in p.get("seasonStats", []))})
+    return out
+
+def leaders(game):
+    out = []
+    for c in (game.get("topPerformers") or {}).get("categories", []):
+        v = lambda p: p and {"name": p["name"], "stats": [f"{x.get('shortName') or x['name']} {x['value']}" for x in p.get("stats", [])]}
+        if c.get("homePlayer") and c.get("awayPlayer"): out.append({"cat": "Πόντοι" if c["name"] == "PPG" else c["name"], "h": v(c["homePlayer"]), "a": v(c["awayPlayer"])})
+    return out
+
+def standing(comp, team):
+    for s in get("standings/", competitions=comp).get("standings", []):
+        t = [{"team": r["competitor"]["id"], "name": r["competitor"]["name"], "pos": r["position"], "gp": r["gamePlayed"], "pts": int(r["points"]) if r.get("points") else None, "dest": r.get("destinationNum")} for r in s.get("rows", [])]
+        if any(r["team"] == team for r in t):
+            return ([], []) if any(r["pts"] is None or not r["pos"] for r in t) else (sorted(t, key=lambda r: r["pos"]), s.get("destinations") or [])
+    return [], []
+
+def track(db, gid, ls, now):
+    """Ιστορικό αποδόσεων: γράφει μόνο όταν αλλάζει η τιμή."""
+    for l in ls:
+        key = f"{l['type']}|{l['opt'] or ''}"
+        for o in l["options"]:
+            last = db.execute("select odd from odds where game=? and line=? and opt=? order by at desc limit 1", (gid, key, o["num"])).fetchone()
+            if not last or last[0] != o["odd"]: db.execute("insert into odds values(?,?,?,?,?)", (gid, key, o["num"], now, o["odd"]))
+            if l["type"] in (1, 33): o["hist"] = [list(r) for r in db.execute("select at, odd from odds where game=? and line=? and opt=? order by at", (gid, key, o["num"]))][-12:]
+
+def detail(db, g, now, tables):
+    gid, sp = g["id"], g["sportId"]
+    h2h = get("games/h2h/", gameId=gid)["game"]
+    hist = [x for s in ("homeCompetitor", "awayCompetitor") for x in h2h[s].get("recentGames") or []] + (h2h.get("h2hGames") or [])
+    save(db, hist)
+    game = get("game/", gameId=gid)["game"]
+    if g["competitionId"] not in tables: tables[g["competitionId"]] = standing(g["competitionId"], g["homeCompetitor"]["id"])
+    ls = lines(get("bets/lines/", games=gid).get("lines") or [])
+    track(db, gid, ls, now)
+    miss = missing(game)
+    db.executemany("insert or replace into absences values(?,?,?,?,?)", [(gid, p["id"], p["team"], p["name"], p["reason"]) for p in miss])
+    st = get("stats/preGame/", game=gid).get("statistics") or [] if sp == 1 else []
+    h, a = g["homeCompetitor"], g["awayCompetitor"]
+    cols = {s: {x["name"]: x["value"] for x in st if x["competitorId"] == t} for s, t in (("h", h["id"]), ("a", a["id"]))}
+    table, dest = tables[g["competitionId"]]
+    return {"id": gid, "sport": sp, "at": g["startTime"][:16], "comp": g["competitionId"], "compName": game.get("competitionDisplayName") or g["competitionDisplayName"], "venue": (game.get("venue") or {}).get("name"),
+            "home": {"id": h["id"], "name": h["name"]}, "away": {"id": a["id"], "name": a["name"]}, "lines": ls, "missing": miss, "leaders": leaders(game), "table": table, "dest": dest,
+            "h2h": [r[:1] + r[2:] for r in map(row, h2h.get("h2hGames") or []) if r],
+            "stats": [[k, v, cols["a"][k]] for k, v in cols["h"].items() if k in cols["a"]], "book": "365Scores", "updated": now}
+
+def players(db, comp, now):
+    for t in ((get("stats/", competitions=comp).get("stats") or {}).get("athletesStats") or {}).get("tables", []):
+        db.executemany("insert or replace into players values(?,?,?,?,?,?,?)", [(comp, r["entity"]["id"], r["entity"]["competitorId"], r["entity"]["name"], t["name"], r["stats"][0]["value"], now) for r in t["rows"] if r.get("stats")])
+
+def dump(path, x):
+    with open(path + ".tmp", "w", encoding="utf8") as f: json.dump(x, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(path + ".tmp", path)
+
+def day_games(d, **q): return get("games/allscores/", startDate=d.strftime("%d/%m/%Y"), endDate=d.strftime("%d/%m/%Y"), **q)
+
+def main(out):
+    os.makedirs(out + "/m", exist_ok=True)
+    db, now = opened(out + "/base.sqlite"), datetime.now(ATH)
+    stamp, today, errors = now.isoformat(timespec="minutes"), now.date(), []
+    index, todo, comps = [], [], {}
+    for i in range(3):
+        j = day_games(today + timedelta(i), showOdds="true")
+        sports = {s["id"]: s["name"] for s in j["sports"]}
+        comps.update({c["id"]: c for c in j["competitions"]})
+        for g in j["games"]:
+            h, a = g["homeCompetitor"], g["awayCompetitor"]
+            od = g.get("odds") or {}
+            index.append({"id": g["id"], "sport": g["sportId"], "sn": sports.get(g["sportId"], ""), "at": g["startTime"][:16], "comp": g["competitionDisplayName"], "rank": comps[g["competitionId"]].get("popularityRank", 0), "gr": comps[g["competitionId"]].get("countryId") == 13,
+                          "h": h["name"], "a": a["name"], "hs": h.get("score"), "as": a.get("score"), "st": g.get("statusGroup"), "odds": [o["rate"]["decimal"] for o in od.get("options", []) if o.get("rate")]})
+            if g["sportId"] in (1, 2) and g.get("statusGroup") == 2 and od: todo.append(g)
+        save(db, j["games"])
+    prio = lambda g: (-(comps[g["competitionId"]].get("countryId") == 13), -comps[g["competitionId"]].get("popularityRank", 0), g["startTime"])
+    # μισά ποδόσφαιρο, μισά μπάσκετ, ώστε καμία μέρα να μη χάνεται το ένα άθλημα
+    picked = [g for s in (1, 2) for g in sorted((g for g in todo if g["sportId"] == s), key=prio)[:DEEP // 2]]
+    tables, deep = {}, []
+    for g in picked:
+        try: deep.append(detail(db, g, stamp, tables))
+        except Exception as e: errors.append(f"{g['id']}: {type(e).__name__} {str(e)[:80]}")
+    old = {r[0] for r in db.execute("select d from days")}
+    todo_days = [d for d in (today - timedelta(i) for i in range(1, HISTORY)) if d.isoformat() not in old][:BACK_DAYS]
+    for d in todo_days:
+        try:
+            save(db, day_games(d, sports="1,2")["games"])
+            if d < today - timedelta(1): db.execute("insert or ignore into days values(?)", (d.isoformat(),))   # το χθες ξαναδιαβάζεται, για αγώνες που τέλειωσαν αργά
+        except Exception as e: errors.append(f"{d}: {type(e).__name__}")
+    for c in sorted({g["competitionId"] for g in picked}, key=lambda c: db.execute("select coalesce(max(at),'') from players where comp=?", (c,)).fetchone()[0])[:8]:
+        try: players(db, c, stamp)
+        except Exception as e: errors.append(f"παίκτες {c}: {type(e).__name__}")
+    db.commit()
+    done = set()
+    for s in (1, 2):
+        gs = db.execute("select id,at,comp,hid,home,hs,aid,away,as_ from games where sport=? and at>?", (s, (now - timedelta(HISTORY)).isoformat()[:16])).fetchall()
+        rt, by = model.Ratings(s, gs, now.replace(tzinfo=None)), {}
+        for g in gs: by.setdefault(g[3], []).append(g); by.setdefault(g[6], []).append(g)
+        for m in (m for m in deep if m["sport"] == s):
+            model.analyse(m, list({g[0]: g for t in ("home", "away") for g in by.get(m[t]["id"], [])}.values()), rt)
+            m["table"] = [r for r in m["table"] if r["team"] in (m["home"]["id"], m["away"]["id"])]; m.pop("dest")
+            dump(f"{out}/m/{m['id']}.json", m); done.add(m["id"])
+    live = {g["id"] for g in index}
+    for f in os.listdir(out + "/m"):
+        if int(f.split(".")[0]) not in live: os.remove(f"{out}/m/{f}")
+    have = {int(f.split(".")[0]) for f in os.listdir(out + "/m")}
+    for g in index: g["deep"] = g["id"] in have
+    q = lambda s: db.execute(s).fetchone()[0]
+    base = {"games": q("select count(*) from games"), "teams": q("select count(*) from (select hid from games union select aid from games)"), "players": q("select count(distinct player) from players"), "odds": q("select count(*) from odds"), "days": q("select count(*) from days"), "target": HISTORY - 1}
+    if picked and not done: sys.exit("Καμία ανάλυση: " + "; ".join(errors[:5]))      # κρατάμε τα προηγούμενα αρχεία
+    dump(out + "/index.json", {"updated": stamp, "base": base, "games": sorted(index, key=lambda g: (g["at"], g["id"]))})
+    print(base, "αναλύσεις:", len(done), "σφάλματα:", errors[:10])
+
+if __name__ == "__main__": main(sys.argv[1])
