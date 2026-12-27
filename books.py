@@ -42,10 +42,11 @@ def names_seen(data):
 
 def stoiximan(data, sport):
     T = {"MRES": 1, "HCTG": 3, "BTSC": 12, "DBLC": 14, "OUH1": 9, "DNOB": 15}
+    B = {"H2HT": 33, "FHOT": 35, "FTPO": 34}      # μπάσκετ, με παράταση
     for e in (e for b in data["data"].get("blocks", []) for e in b.get("events", [])):
         out = {}
         for m in e.get("markets", []):
-            t = T.get(m["type"]) if sport == 1 else two_way(m["name"])
+            t = T.get(m["type"]) if sport == 1 else B.get(m["type"])
             for i, s in enumerate(m.get("selections", [])):
                 n, L = None, ""
                 if t == 1: n = N3.get(s["name"])
@@ -127,6 +128,7 @@ def update(db, games, now, errors):
             try:
                 raw = fetch(book, sport); events = list(globals()[book](raw, sport))
                 if sport == 2 and book != "superbet": print("  ονόματα αγορών", book, names_seen(raw))
+                if sport == 2 and book == "stoiximan": print("  δείγμα", json.dumps([[m["type"], m["name"], [[s.get("name"), s.get("handicap"), s.get("price")] for s in m["selections"][:2]]] for b in raw["data"]["blocks"][:1] for e in b["events"][:1] for m in e["markets"]]))
             except Exception as e: errors.append(f"{BOOKS[book]} {SPORT[sport]}: {type(e).__name__} {str(e)[:80]}"); continue
             hit, ok, found = 0, True, set()
             for names, at, radar, odds in events:

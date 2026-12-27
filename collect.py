@@ -169,6 +169,7 @@ def main(out):
     todo = [g for g in todo if g["competitionId"] in TOP or comps[g["competitionId"]].get("countryId") == 13 or g["nth"] <= 4]
     # μισά ποδόσφαιρο, μισά μπάσκετ, ώστε καμία μέρα να μη χάνεται το ένα άθλημα
     picked = [g for s in (1, 2) for g in [g for g in todo if g["sportId"] == s][:DEEP // 2]]
+    if os.environ.get("REFRESH"): db.execute("delete from done where book=?", (os.environ["REFRESH"],))      # χειροκίνητη ανανέωση μιας εταιρείας
     if os.environ.get("JOJAPI_KEY") and any(books.due(db, b, now) for b in books.BOOKS):
         want = {g["id"]: g["sportId"] for g in picked}; en = {1: [], 2: []}      # οι εταιρείες γράφουν αγγλικά ονόματα
         for i in range(3):
@@ -192,7 +193,7 @@ def main(out):
         except Exception as e: errors.append(f"{d}: {type(e).__name__}")
     for c in sorted({g["competitionId"] for g in picked}, key=lambda c: db.execute("select coalesce(max(at),'') from players where comp=?", (c,)).fetchone()[0])[:8]:
         try: players(db, c, stamp)
-        except Exception as e: errors.append(f"παίκτες {c}: {type(e).__name__}")
+        except Exception as e: errors.append(f"παίκτες {c}: {type(e).__name__} {e} γραμμή {e.__traceback__.tb_next.tb_lineno}")
     db.commit()
     done = set()
     for s in (1, 2):

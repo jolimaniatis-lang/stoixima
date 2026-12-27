@@ -3,8 +3,13 @@ on:
   schedule:
     - cron: "17 */3 * * *"
   workflow_dispatch:
+    inputs:
+      refresh:
+        description: "Εταιρεία για άμεση ανανέωση (stoiximan, novibet, superbet)"
+        default: ""
   push:
     branches: [main]
+    paths-ignore: ["README.md"]
 permissions:
   contents: read
   pages: write
@@ -36,6 +41,7 @@ jobs:
       - name: Συλλογή και ανάλυση
         env:
           JOJAPI_KEY: ${{ secrets.JOJAPI_KEY }}
+          REFRESH: ${{ inputs.refresh }}
         run: python3 collect.py data
       - name: Αποθήκευση βάσης
         env:
