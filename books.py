@@ -37,7 +37,7 @@ def two_way(name):
     if re.search(r"winner|win the match|result|money", name, re.I): return 33
 
 def stoiximan(data, sport):
-    T = {"MRES": 1, "HCTG": 3, "BTSC": 12, "DBLC": 14, "OUH1": 9, "DNOB": 15}
+    T = {"MRES": 1, "MR12": 1, "HCTG": 3, "BTSC": 12, "DBLC": 14, "OUH1": 9, "DNOB": 15}
     B = {"H2HT": 33, "FHOT": 35, "FTPO": 34}      # μπάσκετ, με παράταση
     for e in (e for b in data["data"].get("blocks", []) for e in b.get("events", [])):
         out = {}
