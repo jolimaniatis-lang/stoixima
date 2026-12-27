@@ -53,6 +53,22 @@ class Ratings:
         return bh + self.att[h] + self.dfn[a], ba + self.att[a] + self.dfn[h]
 
 
+class Tennis:
+    """Δυναμικότητα παικτών τένις (Elo): κάθε νίκη μετράει ανάλογα με τον αντίπαλο. Οι πρώτοι αγώνες μετακινούν περισσότερο."""
+    def __init__(self, games, now):
+        self.r, self.n = {}, {}
+        for g in sorted((g for g in games if g[HS] != g[AS] and day(g[AT]) < now), key=lambda g: g[AT]):
+            h, a = g[HID], g[AID]; p = self.win(h, a); y = g[HS] > g[AS]
+            kh, ka = (250 / (self.n.get(t, 0) + 5) ** .4 for t in (h, a))
+            self.r[h], self.r[a] = self.r.get(h, 1500) + kh * (y - p), self.r.get(a, 1500) - ka * (y - p)
+            for t in (h, a): self.n[t] = self.n.get(t, 0) + 1
+    def win(self, h, a): return 1 / (1 + 10 ** ((self.r.get(a, 1500) - self.r.get(h, 1500)) / 400))
+    def expect(self, comp, h, a):
+        if min(self.n.get(h, 0), self.n.get(a, 0)) < MIN_GAMES: return None
+        p = self.win(h, a); return p, 1 - p
+
+rate = lambda sport, games, now: Tennis(games, now) if sport == 3 else Ratings(sport, games, now)
+
 def grid(lh, la, n=11):
     p = lambda l, k: math.exp(-l) * l ** k / math.factorial(k)
     return {(i, j): p(lh, i) * p(la, j) for i in range(n) for j in range(n)}
@@ -78,6 +94,7 @@ def own_prob(sport, ln, o, exp):
     """Δική μας πιθανότητα για μια επιλογή· None όπου δεν υπάρχει τίμια βάση υπολογισμού (κόρνερ, κάρτες, πέναλτι...)."""
     if not exp: return None
     t, k = ln["type"], o["num"]
+    if sport == 3: return exp[k - 1] if t == 60 else None
     if sport == 2:
         m, s = exp[0] - exp[1], exp[0] + exp[1]
         if t == 33: p = phi(m / SD_DIFF); return p if k == 1 else 1 - p
@@ -153,9 +170,11 @@ def facts(m, games):
         d = pts(f["h"]) - pts(f["a"])
         add("Φόρμα", f"Τελευταίοι 5: {H['name']} {rec(f['h'])}· {A['name']} {rec(f['a'])}", "h" if d >= .6 else "a" if d <= -.6 else "n")
     hv = [res(H["id"], g) for g in past["h"] if g[HID] == H["id"]][:8]; av = [res(A["id"], g) for g in past["a"] if g[AID] == A["id"]][:8]
-    if len(hv) >= 4 and len(av) >= 4:
+    if len(hv) >= 4 and len(av) >= 4 and m["sport"] != 3:
         d = pts(hv) - pts(av)
         add("Έδρα", f"{H['name']} εντός: {rec(hv)}· {A['name']} εκτός: {rec(av)}", "h" if d >= .6 else "a" if d <= -.3 else "n")
+    R = m.get("rank")
+    if R: add("Κατάταξη", f"{H['name']}: {R[0]}η θέση στον κόσμο· {A['name']}: {R[1]}η", "h" if R[0] * 2 <= R[1] else "a" if R[1] * 2 <= R[0] else "n")
     if past["h"] and past["a"]:
         r = {s: (now.date() - day(past[s][0][AT]).date()).days for s in "ha"}
         load = {s: sum((now - day(g[AT])).days < 14 for g in past[s]) for s in "ha"}
@@ -178,7 +197,7 @@ def facts(m, games):
         if p: add("Πίεση", p)
     return F, past, h2h
 
-HOME_WINS, AWAY_WINS = {(1, 1), (5, 1), (7, 1), (15, 1), (11, 1), (33, 1), (35, 1), (14, 1), (144, 1), (145, 2)}, {(1, 3), (5, 3), (7, 3), (15, 2), (11, 2), (33, 2), (35, 2), (14, 3), (145, 1), (144, 2)}
+HOME_WINS, AWAY_WINS = {(1, 1), (5, 1), (7, 1), (15, 1), (11, 1), (33, 1), (60, 1), (17, 1), (18, 1), (35, 1), (14, 1), (144, 1), (145, 2)}, {(1, 3), (5, 3), (7, 3), (15, 2), (11, 2), (33, 2), (60, 2), (17, 2), (18, 2), (35, 2), (14, 3), (145, 1), (144, 2)}
 
 def share(ln, o, past, ids):
     """Πόσοι πρόσφατοι αγώνες κάθε ομάδας θα έβγαζαν την επιλογή (γκολ, πόντοι, να σκοράρουν και οι δύο)."""
@@ -194,9 +213,10 @@ def share(ln, o, past, ids):
     x = [(sum(map(hit, past[s][:10])), len(past[s][:10])) for s in "ha"]
     return x if min(n for _, n in x) >= 5 else None
 
-def analyse(m, games, ratings):
+def analyse(m, games, ratings, fix=None):
     F, past, h2h = facts(m, games)
     exp = ratings.expect(m["comp"], m["home"]["id"], m["away"]["id"])
+    if exp and fix: exp = fix(m, exp)      # απουσίες, μόνο αν πέρασαν τον έλεγχο
     n = [min(ratings.n.get(m[s]["id"], 0), 99) for s in ("home", "away")]
     nm = {"h": m["home"]["name"], "a": m["away"]["name"]}
     for ln in m["lines"]:
@@ -216,10 +236,10 @@ def analyse(m, games, ratings):
                 (pro if dn else con).append(f"Κίνηση: η απόδοση {'έπεσε' if dn else 'ανέβηκε'} από {gr(o['open'], 2)} σε {gr(o['odd'], 2)}")
             p = own_prob(m["sport"], ln, o, exp)
             o.update(market=round(mp, 3), own=None if p is None else round(p, 3), pro=pro, con=con)
-    if exp:
+    if exp and m["sport"] != 3:
         m["expect"] = [round(x, 2 if m["sport"] == 1 else 0) for x in exp]
-    level = "καλή" if min(n) >= 25 and m["table"] else "μέτρια" if min(n) >= 12 else "μικρή"
-    gaps = [t for c, t in ((min(n) < 25, f"λίγοι αγώνες στη βάση ({n[0]} και {n[1]})"), (not h2h, "δεν βρέθηκαν μεταξύ τους αγώνες"), (not m["missing"], "η πηγή δεν δίνει απουσίες"), (not m["table"], "δεν υπάρχει βαθμολογία")) if c]
+    level = "καλή" if min(n) >= 25 and (m["table"] or m["sport"] == 3) else "μέτρια" if min(n) >= 12 else "μικρή"
+    gaps = [t for c, t in ((min(n) < 25, f"λίγοι αγώνες στη βάση ({n[0]} και {n[1]})"), (not h2h, "δεν βρέθηκαν μεταξύ τους αγώνες"), (not m["missing"] and m["sport"] != 3, "η πηγή δεν δίνει απουσίες"), (not m["table"] and m["sport"] != 3, "δεν υπάρχει βαθμολογία")) if c]
     m["facts"], m["data"] = F, {"level": level, "gaps": gaps}
     sc = lambda g: {"d": g[AT][:10], "h": g[HOME], "a": g[AWAY], "hs": g[HS], "as": g[AS]}
     m["recent"] = {"h": [dict(sc(g), r=res(m["home"]["id"], g)) for g in past["h"][:8]], "a": [dict(sc(g), r=res(m["away"]["id"], g)) for g in past["a"][:8]]}
