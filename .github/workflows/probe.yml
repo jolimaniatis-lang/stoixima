@@ -4,8 +4,10 @@ permissions: { contents: read }
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 32
     steps:
       - uses: actions/checkout@v4
       - run: python3 probe.py
         env: { JOJAPI_KEY: "${{ secrets.JOJAPI_KEY }}" }
+      - uses: actions/upload-artifact@v4
+        with: { name: abs, path: abs.json }
