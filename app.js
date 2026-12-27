@@ -37,13 +37,15 @@ function verdict(o) {
 }
 function pick(o, l, m) {
   const mv = o.open && o.open !== o.odd ? (o.odd < o.open ? `<small class="dn" aria-label="έπεσε από ${n2(o.open)}">▼ ${n2(o.open)}</small>` : `<small class="up" aria-label="ανέβηκε από ${n2(o.open)}">▲ ${n2(o.open)}</small>`) : "";
+  const bk = o.books || [], best = bk.length && Math.max(...bk.map(b => b[1])), arrow = b => b[2] === b[1] ? "" : b[1] < b[2] ? ` <span class="dn" aria-label="έπεσε από ${n2(b[2])}">▼</span>` : ` <span class="up" aria-label="ανέβηκε από ${n2(b[2])}">▲</span>`;
+  const row = bk.length ? `<span class="bk">${bk.map(b => `<span${b[1] === best && bk.length > 1 ? ' class="top"' : ""}>${esc(b[0])} <b>${n2(b[1])}</b>${arrow(b)}</span>`).join("")}</span>` : "";
   let name = o.name;
   if ([1, 5, 33].includes(l.type)) name = { "1": m.home.name, "2": m.away.name, X: "Ισοπαλία" }[name] || name;
   if (l.type === 14) name = { "1X": `${m.home.name} ή ισοπαλία`, "12": "Να μη λήξει ισόπαλο", X2: `${m.away.name} ή ισοπαλία` }[name] || name;
   if (name === "Γηπεδούχος") name = m.home.name; if (name === "Φιλοξενούμενη") name = m.away.name;
   if (o.lead != null) name += " " + (o.lead > 0 ? "+" : "") + String(o.lead).replace(".", ",");
   const ul = (t, a) => a.length ? `<h4>${t}</h4><ul>${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
-  return `<details><summary class="s"><b>${esc(name)}</b><span class="odd">${n2(o.odd)}${mv}</span><span class="beam" aria-hidden="true"><i style="width:${o.market * 100}%"></i>${o.own == null ? "" : `<u style="left:${o.own * 100}%"></u>`}</span><span class="mut">${verdict(o)}</span></summary>
+  return `<details><summary class="s"><b>${esc(name)}</b><span class="odd">${n2(o.odd)}${mv}</span>${row}<span class="beam" aria-hidden="true"><i style="width:${o.market * 100}%"></i>${o.own == null ? "" : `<u style="left:${o.own * 100}%"></u>`}</span><span class="mut">${verdict(o)}</span></summary>
   <div class="why">${ul("Υπέρ", o.pro) + ul("Κατά", o.con) || "Δεν υπάρχουν στοιχεία που να γέρνουν τη ζυγαριά σε αυτή την επιλογή."}${(o.hist || []).length > 1 ? `<h4>Πορεία της απόδοσης</h4>${o.hist.map(h => `${when(h[0])}: <b>${n2(h[1])}</b>`).join("<br>")}` : ""}</div></details>`;
 }
 function match(m) {
@@ -55,7 +57,7 @@ function match(m) {
   $.innerHTML = `<button class="back" data-back>‹ Αγώνες</button><h1 class="vs">${esc(H)}<br>${esc(A)}</h1><p class="mut">${esc(m.compName)}. ${at(m.at)}${m.venue ? ", " + esc(m.venue) : ""}</p>
   ${m.expect ? `<p class="note">Αναμενόμενο από τη βάση: <b>${m.expect.map(x => String(x).replace(".", ",")).join(" - ")}</b> ${m.sport === 1 ? "γκολ" : "πόντοι"}</p>` : `<p class="note">Δεν δίνουμε ακόμη δική μας εκτίμηση για αυτόν τον αγώνα. Τη δίνουμε μόνο όταν η βάση έχει αρκετούς αγώνες των δύο ομάδων και των αντιπάλων τους, και μόνο σε διοργανώσεις όπου βγήκε αξιόπιστη στον έλεγχο.</p>`}
   <h2>Τι μετράει στον αγώνα</h2>${m.facts.map(f => `<div class="f"><b>${f.kind}</b><span>${esc(f.text)}${side[f.side] ? `<i>${esc(side[f.side])}</i>` : ""}</span></div>`).join("")}
-  <h2>Αποδόσεις και ανάλυση</h2><p class="mut">Πηγή: ${esc(m.book)}, ${when(m.updated)}. Είναι ενδεικτικές, έλεγξε την τιμή στη δική σου εταιρεία. Πάτησε μια επιλογή για τα υπέρ και τα κατά.${m.expect ? " Η μπάρα δείχνει την αγορά και η κάθετη γραμμή τη δική μας εκτίμηση." : ""}</p>
+  <h2>Αποδόσεις και ανάλυση</h2><p class="mut">Πηγή: ${esc(m.book)}, ${when(m.updated)}. ${(m.books || []).length ? `Η μεγάλη τιμή είναι ενδεικτική. Κάτω από αυτήν: ${m.books.map(b => `${esc(b[0])} (${when(b[1])})`).join(", ")}, με σημειωμένη την καλύτερη.` : "Είναι ενδεικτικές, έλεγξε την τιμή στη δική σου εταιρεία."} Πάτησε μια επιλογή για τα υπέρ και τα κατά.${m.expect ? " Η μπάρα δείχνει την αγορά και η κάθετη γραμμή τη δική μας εκτίμηση." : ""}</p>
   ${Object.entries(groups).map(([n, ls]) => {
     const h = ls.map(l => l.options.map(o => pick(o, l, m)).join("")).join("");
     return ls.length > 8 && [126, 127].includes(ls[0].type) ? `<details class="many"><summary>${esc(n)}: δες και τις ${ls.length} επιλογές</summary>${h}</details>` : `<h3>${esc(n)}</h3>${h}`;

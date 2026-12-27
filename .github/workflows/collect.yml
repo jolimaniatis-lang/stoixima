@@ -34,6 +34,8 @@ jobs:
           rm -f data/.git
           git worktree prune
       - name: Συλλογή και ανάλυση
+        env:
+          JOJAPI_KEY: ${{ secrets.JOJAPI_KEY }}
         run: python3 collect.py data
       - name: Αποθήκευση βάσης
         env:

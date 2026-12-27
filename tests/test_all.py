@@ -74,4 +74,42 @@ assert collect.greek({"name": "Mykonos", "competitorNum": 2})["name"] == "Μύκ
 h1, h2 = opt(b, 35, 1), opt(b, 35, 2); assert not any(t.startswith("Φόρμα") for t in h1["pro"] + h1["con"]) and any("χάντικαπ" in t for t in h1["pro"] + h1["con"])
 model.MIN_GAMES, model.MIN_OPP = 10, strict; collect.main(out)      # κανονικά όρια: με τόσο μικρή βάση δεν δίνεται εκτίμηση
 f = json.load(open(f"{out}/m/4741940.json", encoding="utf8")); assert "expect" not in f and opt(f, 1, 1)["own"] is None and opt(f, 1, 1)["market"]
+# --- εταιρείες: μορφές όπως στα δημοσιευμένα δείγματα της πηγής
+import books, json as J
+from datetime import timezone, timedelta
+ms = 1798380000000; assert datetime.fromtimestamp(ms / 1000, timezone.utc).isoformat() == "2026-12-27T14:00:00+00:00"
+SEL = lambda n, p, h=0: {"name": n, "price": p, "handicap": h}
+RAW = {("stoiximan", 1): {"data": {"blocks": [{"events": [{"name": "Coventry City - Chelsea", "startTime": ms, "betRadarId": 7, "markets": [
+    {"type": "MRES", "name": "Match Result", "selections": [SEL("1", 4.6), SEL("X", 4.3), SEL("2", 1.65)]}, {"type": "HCTG", "name": "O/U", "selections": [SEL("Over 2.5", 1.6, 2.5), SEL("Under 2.5", 2.3, 2.5)]},
+    {"type": "BTSC", "name": "BTTS", "selections": [SEL("Yes", 2.3), SEL("No", 1.55)]}, {"type": "DBLC", "name": "DC", "selections": [SEL("1X", 2.2), SEL("X2", 1.18), SEL("12", 1.2)]}]}]}]}},
+ ("stoiximan", 2): {"data": {"blocks": [{"events": [{"name": "Olympiacos Piraeus - Mykonos", "startTime": ms - 3 * 3600000, "betRadarId": 8, "markets": [{"type": "?", "name": "Handicap", "selections": [SEL("Olympiacos -21.5", 1.87, -21.5), SEL("Mykonos +21.5", 1.83, 21.5)]}, {"type": "?", "name": "1st Half Total", "selections": [SEL("Over 159.5", 9, 159.5)]}]}]}]}},
+ ("novibet", 1): [{"betViews": [{"items": [{"startDateTime": "2026-12-27T14:00:00+00:00", "sportradarMatchId": 7, "additionalCaptions": {"competitor1": "Cov.", "competitor2": "CFC"}, "markets": [
+    {"betTypeSysname": "SOCCER_MATCH_RESULT", "betItems": [{"code": c, "price": p, "isAvailable": a, "instanceCaption": None} for c, p, a in (("1", 4.7, True), ("X", 4.2, False), ("2", 1.63, True))]},
+    {"betTypeSysname": "SOCCER_CORNERS_UNDER_OVER", "betItems": [{"code": "O", "price": 1.75, "isAvailable": True, "instanceCaption": "9.5"}]}]}]}]}],
+ ("novibet", 2): [], ("superbet", 1): [],
+ ("superbet", 2): [{"fixture": {"event_name": "Olympiacos·Mykonos", "utc_date": "2026-12-27T11:00:00Z", "betradar_id": "8"}, "markets": [{"id": 768, "odds": [{"price": 1.9, "status": 1, "metadata": {"name": "Olympiacos (-21.5)", "code": "1", "special_bet_value": "-21.5"}}, {"price": 1.8, "status": 1, "metadata": {"name": "Mykonos (21.5)", "code": "2", "special_bet_value": "-21.5"}}]}]}]}
+ncalls = []
+books.fetch = lambda b, s: ncalls.append((b, s)) or RAW[b, s]
+os.environ["JOJAPI_KEY"] = "δοκιμή"
+EN = {4741940: ("Coventry", "Chelsea"), 4861555: ("Olympiacos", "Mykonos")}
+def fake_en(path, **q):
+    r = fake(path, **{k: v for k, v in q.items() if k != "langId"})
+    if q.get("langId") == 1:
+        for g in r["games"]: g["homeCompetitor"]["name"], g["awayCompetitor"]["name"] = EN[g["id"]]
+    return r
+collect.get = fake_en; collect.main(out); collect.main(out); assert len(ncalls) == 6      # ίδια ώρα: καμία δεύτερη χρέωση
+f, b = (J.load(open(f"{out}/m/{i}.json", encoding="utf8")) for i in EN); bk = lambda o: {x[0]: x[1] for x in o.get("books", [])}
+assert bk(opt(f, 1, 1)) == {"Stoiximan": 4.6, "Novibet": 4.7} and bk(opt(f, 1, 2)) == {"Stoiximan": 4.3}      # κλειδωμένη τιμή δεν δείχνεται, άγνωστο όνομα βρέθηκε από τον κοινό κωδικό
+assert bk(opt(f, 3, 1, "2.5 Γκολ")) == {"Stoiximan": 2.3} and bk(opt(f, 14, 2)) == {"Stoiximan": 1.2} and bk(opt(f, 14, 3)) == {"Stoiximan": 1.18}
+assert bk(opt(f, 12, 1)) == {}      # τιμή ανάποδη από την ενδεικτική: πετιέται όλη η αγορά
+assert bk(opt(f, 137, 2)) == {"Novibet": 1.75} and bk(opt(b, 35, 1)) == {"Stoiximan": 1.87, "Superbet": 1.9} and bk(opt(b, 35, 2)) == {"Stoiximan": 1.83, "Superbet": 1.8} and bk(opt(b, 34, 2)) == {}
+t0 = datetime(2026, 12, 27, 14, tzinfo=timezone.utc); G = [(1, t0, "Manchester City", "Arsenal"), (2, t0, "Manchester United", "Arsenal Tula")]
+assert books.match(["Manchester City", "Arsenal"], t0, G) == 1 and books.match(["Chelsea", "Leeds"], t0, G) is None and books.match(["Manchester City", "Arsenal"], t0 + timedelta(hours=2), G) is None and books.match(["Manchester City (W)", "Arsenal (W)"], t0, G) is None
+assert books.match(["Manchester United", "Arsenal"], t0, G[:1]) is None      # άλλη ομάδα της ίδιας πόλης δεν περνάει
+import sqlite3 as Q; d2 = collect.opened(":memory:"); T0 = datetime(2026, 12, 1, 8, 5, tzinfo=books.ATH); k = 0
+for h in range(24 * 40):      # 40 ημέρες, έλεγχος κάθε ώρα: ποτέ πάνω από το δωρεάν όριο σε 31 ημέρες
+    t = T0 + timedelta(hours=h)
+    if books.due(d2, "novibet", t): d2.executemany("insert into calls values(?,?)", [("novibet", t.isoformat())] * 2)
+    k = max(k, d2.execute("select count(*) from calls where at>?", ((t - timedelta(31)).isoformat(),)).fetchone()[0])
+assert 180 <= k <= 190, k
 print("ΟΛΑ ΣΩΣΤΑ")

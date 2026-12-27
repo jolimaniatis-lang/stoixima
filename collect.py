@@ -4,7 +4,7 @@
 import json, os, sqlite3, sys, time, urllib.parse, urllib.request
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
-import model
+import books, model
 
 ATH, BASE = ZoneInfo("Europe/Athens"), "https://webws.365scores.com/web/"
 DEEP, BACK_DAYS, HISTORY = int(os.environ.get("DEEP", 100)), int(os.environ.get("BACK_DAYS", 30)), 365
@@ -32,12 +32,12 @@ def greek(o):
     return o
 
 def get(path, **q):
-    q.update(appTypeId=5, langId=39, timezoneName="Europe/Athens", userCountryId=21)
+    q = {"appTypeId": 5, "langId": 39, "timezoneName": "Europe/Athens", "userCountryId": 21, **q}
     req = urllib.request.Request(BASE + path + "?" + urllib.parse.urlencode(q), headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
     for left in (1, 0):
         time.sleep(.35 if left else 3)
         try:
-            with urllib.request.urlopen(req, timeout=25) as r: return json.load(r, object_hook=greek)
+            with urllib.request.urlopen(req, timeout=25) as r: return json.load(r, object_hook=greek if q["langId"] == 39 else None)
         except (TimeoutError, OSError):
             if not left: raise
 
@@ -50,7 +50,10 @@ def opened(path):
     create index if not exists o_g on odds(game, line, opt);
     create table if not exists players(comp int, player int, team int, name text, stat text, value text, at text, primary key(comp, player, stat));
     create table if not exists absences(game int, player int, team int, name text, reason text, primary key(game, player));
-    create table if not exists days(d text primary key);""")
+    create table if not exists days(d text primary key);
+    create table if not exists calls(book text, at text);
+    create table if not exists books(game int, book text, at text, lines text, primary key(game, book));
+    create table if not exists radar(id text primary key, game int);""")
     return db
 
 def row(g):
@@ -164,6 +167,13 @@ def main(out):
     todo = [g for g in todo if g["competitionId"] in TOP or comps[g["competitionId"]].get("countryId") == 13 or g["nth"] <= 4]
     # μισά ποδόσφαιρο, μισά μπάσκετ, ώστε καμία μέρα να μη χάνεται το ένα άθλημα
     picked = [g for s in (1, 2) for g in [g for g in todo if g["sportId"] == s][:DEEP // 2]]
+    if os.environ.get("JOJAPI_KEY") and any(books.due(db, b, now) for b in books.BOOKS):
+        want = {g["id"]: g["sportId"] for g in picked}; en = {1: [], 2: []}      # οι εταιρείες γράφουν αγγλικά ονόματα
+        for i in range(3):
+            for g in day_games(today + timedelta(i), sports="1,2", langId=1)["games"]:
+                if g["id"] in want: en[want[g["id"]]].append((g["id"], datetime.fromisoformat(g["startTime"]), g["homeCompetitor"]["name"], g["awayCompetitor"]["name"]))
+        books.update(db, en, now, errors)
+    db.execute("delete from books where at<?", ((now - timedelta(4)).isoformat(),))
     tables, deep = {}, []
     start = time.monotonic(); late = lambda minutes: time.monotonic() - start > minutes * 60      # αργή πηγή: κρατάμε ό,τι προλάβαμε
     for g in picked:
@@ -189,6 +199,7 @@ def main(out):
         for g in gs: by.setdefault(g[3], []).append(g); by.setdefault(g[6], []).append(g)
         for m in (m for m in deep if m["sport"] == s):
             model.analyse(m, list({g[0]: g for t in ("home", "away") for g in by.get(m[t]["id"], [])}.values()), rt)
+            books.attach(db, m)
             m["table"] = [r for r in m["table"] if r["team"] in (m["home"]["id"], m["away"]["id"])]; m.pop("dest")
             dump(f"{out}/m/{m['id']}.json", m); done.add(m["id"])
     live = {g["id"] for g in index}
