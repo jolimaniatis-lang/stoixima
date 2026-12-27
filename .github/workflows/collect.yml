@@ -51,4 +51,13 @@ jobs:
           rm -f site/data/base.sqlite
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
-      - uses: actions/deploy-pages@v4
+      - name: Δημοσίευση
+        id: pub
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Αναμονή για δεύτερη προσπάθεια
+        if: steps.pub.outcome == 'failure'
+        run: sleep 45
+      - name: Δημοσίευση, δεύτερη προσπάθεια
+        if: steps.pub.outcome == 'failure'
+        uses: actions/deploy-pages@v4
