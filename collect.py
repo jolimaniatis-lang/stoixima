@@ -148,19 +148,30 @@ def colors(t): return [t.get("color"), t.get("awayColor")]
 
 def day_games(d, **q): return get("games/allscores/", startDate=d.strftime("%d/%m/%Y"), endDate=d.strftime("%d/%m/%Y"), **q)
 
+def main_lines(m):
+    """Οι κύριες αγορές για τη λίστα: τελικό αποτέλεσμα, ή νικητής/χάντικαπ/σύνολο. Από κάθε αγορά η γραμμή με τις περισσότερες εταιρείες και τις πιο ισορροπημένες τιμές."""
+    out = []
+    for t in (1,) if m["sport"] == 1 else (33, 35, 34):
+        ls = [l for l in m["lines"] if l["type"] == t and len(l["options"]) > 1]
+        if ls:
+            l = max(ls, key=lambda l: (min(len(o.get("books", [])) for o in l["options"]), -abs(l["options"][0]["market"] - .5)))
+            out.append({"type": t, "name": l["name"], "opt": l["opt"], "options": [{k: o[k] for k in ("num", "name", "lead", "odd", "market", "books") if o.get(k) is not None} for o in l["options"]]})
+    return out
+
 def main(out):
     os.makedirs(out + "/m", exist_ok=True)
     db, now = opened(out + "/base.sqlite"), datetime.now(ATH)
     stamp, today, errors = now.isoformat(timespec="minutes"), now.date(), []
-    index, todo, comps = [], [], {}
+    index, todo, comps, lands = [], [], {}, {}
     for i in range(3):
         j = day_games(today + timedelta(i), showOdds="true")
         sports = {s["id"]: s["name"] for s in j["sports"]}
-        comps.update({c["id"]: c for c in j["competitions"]})
+        comps.update({c["id"]: c for c in j["competitions"]}); lands.update({c["id"]: c for c in j.get("countries", [])})
         for g in j["games"]:
             h, a = g["homeCompetitor"], g["awayCompetitor"]
-            od = g.get("odds") or {}
-            index.append({"id": g["id"], "sport": g["sportId"], "sn": sports.get(g["sportId"], ""), "at": g["startTime"][:16], "comp": g["competitionDisplayName"], "rank": comps[g["competitionId"]].get("popularityRank", 0), "gr": comps[g["competitionId"]].get("countryId") == 13,
+            od, c = g.get("odds") or {}, comps[g["competitionId"]]
+            land = lands.get(c.get("countryId")) or {}
+            index.append({"id": g["id"], "sport": g["sportId"], "sn": sports.get(g["sportId"], ""), "at": g["startTime"][:16], "comp": c.get("name") or g["competitionDisplayName"], "ci": c["id"], "cn": land.get("name", ""), "cs": land.get("nameForURL", ""), "tp": -1 if c.get("countryId") == 13 else TOP.index(c["id"]) if c["id"] in TOP else 99, "rank": comps[g["competitionId"]].get("popularityRank", 0), "gr": comps[g["competitionId"]].get("countryId") == 13,
                           "h": h["name"], "a": a["name"], "hc": colors(h), "ac": colors(a), "hs": h.get("score"), "as": a.get("score"), "st": g.get("statusGroup"), "odds": [o["rate"]["decimal"] for o in od.get("options", []) if o.get("rate")]})
             if g["sportId"] in (1, 2) and g.get("statusGroup") == 2 and od: todo.append(g)
         save(db, j["games"])
@@ -212,7 +223,10 @@ def main(out):
     for f in os.listdir(out + "/m"):
         if int(f.split(".")[0]) not in live: os.remove(f"{out}/m/{f}")
     have = {int(f.split(".")[0]) for f in os.listdir(out + "/m")}
-    for g in index: g["deep"] = g["id"] in have
+    for g in index:
+        g["deep"] = g["id"] in have
+        if g["deep"]:
+            with open(f"{out}/m/{g['id']}.json", encoding="utf8") as fp: g["ml"] = main_lines(json.load(fp))
     q = lambda s: db.execute(s).fetchone()[0]
     base = {"games": q("select count(*) from games"), "teams": q("select count(*) from (select hid from games union select aid from games)"), "players": q("select count(distinct player) from players"), "odds": q("select count(*) from odds"), "days": q("select count(*) from days"), "target": HISTORY - 1}
     if picked and not done: sys.exit("Καμία ανάλυση: " + "; ".join(errors[:5]))      # κρατάμε τα προηγούμενα αρχεία

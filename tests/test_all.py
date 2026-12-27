@@ -71,6 +71,7 @@ assert "κορυφή" in P(0) and "1 βαθμό από" in P(1) and "μόλις 
 assert "ζώνη" not in P(3, [dict(r, dest=3) if r["pos"] > 1 else r for r in T])      # πλέι άουτ για το μισό πρωτάθλημα
 G2 = [row_(1, 1, 30, None, 2), row_(9, 1, 20, None, 3), row_(8, 2, 18, None, 3)]; assert "2 βαθμούς από την κορυφή" in P(2, G2)      # κορυφή του δικού της ομίλου
 assert model.key_player("RPG (4.1); PPG (17.2)") and not model.key_player("PPG (6.0)") and model.key_player("Εμφανίσεις (15/16)") and not model.key_player("")
+ix = json.load(open(f"{out}/index.json", encoding="utf8")); assert [l["type"] for g in ix["games"] if g["sport"] == 2 for l in g["ml"]] == [33, 35, 34] and all(g["ml"] and g["ci"] for g in ix["games"])
 assert collect.greek({"name": "Mykonos", "competitorNum": 2})["name"] == "Μύκονος"
 h1, h2 = opt(b, 35, 1), opt(b, 35, 2); assert not any(t.startswith("Φόρμα") for t in h1["pro"] + h1["con"]) and any("χάντικαπ" in t for t in h1["pro"] + h1["con"])
 model.MIN_GAMES, model.MIN_OPP = 10, strict; collect.main(out)      # κανονικά όρια: με τόσο μικρή βάση δεν δίνεται εκτίμηση

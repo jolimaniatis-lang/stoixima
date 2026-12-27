@@ -51,7 +51,7 @@ def stoiximan(data, sport):
                 elif t in (15, 33) and len(m["selections"]) == 2: n = i + 1
                 elif t in (3, 9, 34): n, L = (2 if s["name"].startswith("O") else 1), f(s["handicap"])
                 elif t == 35 and i < 2: n, L = i + 1, f(s["handicap"]) * (1 if i == 0 else -1)
-                if n and s.get("price", 0) > 1: out[t, L, n] = s["price"]
+                if n and s.get("price", 0) > 1: out[t, L, n] = max(s["price"], out.get((t, L, n), 0))      # δύο μορφές τελικού αποτελέσματος (μία χωρίς γκανιότα): κρατάμε την καλύτερη
         yield e["name"].split(" - ", 1), datetime.fromtimestamp(e["startTime"] / 1000, timezone.utc), str(e.get("betRadarId") or ""), out
 
 def novibet(data, sport):
