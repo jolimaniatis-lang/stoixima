@@ -123,7 +123,8 @@ pts = lambda rs: sum({"Ν": 3, "Ι": 1, "Η": 0}[r] for r in rs) / len(rs)
 
 def key_player(info):
     m = re.search(r"Εμφανίσεις \((\d+)/(\d+)\)", info or "")
-    return bool(re.search("σκόρερ", info or "")) or bool(m and int(m[2]) and int(m[1]) / int(m[2]) >= .6)
+    ppg = re.search(r"PPG \((\d+(?:\.\d+)?)\)", info or "")      # μπάσκετ: πόντοι ανά αγώνα
+    return bool(re.search("σκόρερ|Τοπ |Κορυφαίος", info or "")) or bool(ppg and float(ppg[1]) >= 10) or bool(m and int(m[2]) and int(m[1]) / int(m[2]) >= .6)
 
 def pressure(name, row, table, dest, sport):
     """Βαθμολογική πίεση, μόνο από την πραγματική κατάταξη."""
