@@ -37,7 +37,7 @@ def get(path, **q):
     for left in (1, 0):
         time.sleep(.35 if left else 3)
         try:
-            with urllib.request.urlopen(req, timeout=40) as r: return json.load(r, object_hook=greek)
+            with urllib.request.urlopen(req, timeout=25) as r: return json.load(r, object_hook=greek)
         except (TimeoutError, OSError):
             if not left: raise
 
@@ -165,12 +165,15 @@ def main(out):
     # μισά ποδόσφαιρο, μισά μπάσκετ, ώστε καμία μέρα να μη χάνεται το ένα άθλημα
     picked = [g for s in (1, 2) for g in [g for g in todo if g["sportId"] == s][:DEEP // 2]]
     tables, deep = {}, []
+    start = time.monotonic(); late = lambda minutes: time.monotonic() - start > minutes * 60      # αργή πηγή: κρατάμε ό,τι προλάβαμε
     for g in picked:
+        if late(12): errors.append("όριο χρόνου στις αναλύσεις"); break
         try: deep.append(detail(db, g, stamp, tables))
         except Exception as e: errors.append(f"{g['id']}: {type(e).__name__} {str(e)[:80]}")
     old = {r[0] for r in db.execute("select d from days")}
     todo_days = [d for d in (today - timedelta(i) for i in range(1, HISTORY)) if d.isoformat() not in old][:BACK_DAYS]
     for d in todo_days:
+        if late(16): errors.append("όριο χρόνου στις παλιές ημέρες"); break
         try:
             save(db, day_games(d, sports="1,2")["games"])
             if d < today - timedelta(1): db.execute("insert or ignore into days values(?)", (d.isoformat(),))   # το χθες ξαναδιαβάζεται, για αγώνες που τέλειωσαν αργά
