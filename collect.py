@@ -34,8 +34,12 @@ def greek(o):
 def get(path, **q):
     q.update(appTypeId=5, langId=39, timezoneName="Europe/Athens", userCountryId=21)
     req = urllib.request.Request(BASE + path + "?" + urllib.parse.urlencode(q), headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
-    time.sleep(.35)
-    with urllib.request.urlopen(req, timeout=25) as r: return json.load(r, object_hook=greek)
+    for left in (1, 0):
+        time.sleep(.35 if left else 3)
+        try:
+            with urllib.request.urlopen(req, timeout=40) as r: return json.load(r, object_hook=greek)
+        except (TimeoutError, OSError):
+            if not left: raise
 
 def opened(path):
     db = sqlite3.connect(path)

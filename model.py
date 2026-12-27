@@ -6,6 +6,8 @@ from datetime import datetime
 ID, AT, COMP, HID, HOME, HS, AID, AWAY, AS = range(9)
 PRIOR = {1: (1.45, 1.2), 2: (81.5, 78.5)}   # αρχικοί μέσοι όροι γηπεδούχου/φιλοξενούμενης, μέχρι να μιλήσει η βάση
 MIN_GAMES, MIN_OPP = 10, 8                  # λιγότεροι αγώνες (ή άγνωστοι αντίπαλοι) -> δεν δίνουμε δική μας εκτίμηση
+SD_DIFF, SD_SUM, SHRINK, HALFLIFE = 14, 18, 1, {1: 120, 2: 240}   # μπάσκετ: διασπορά διαφοράς και συνόλου, πόσο κρατάμε τις ομάδες κοντά στον μέσο όρο, ημέρες για μισό βάρος
+NO_OWN = {7630, 7930}                       # αμερικανικά κολέγια: στον έλεγχο με παλιούς αγώνες η εκτίμηση έβγαινε υπερβολική
 FIRST_HALF = 0.45                           # μερίδιο γκολ που μπαίνουν στο πρώτο ημίχρονο
 day = lambda s: datetime.fromisoformat(s[:16])
 gr = lambda x, n=1: (f"{x:.{n}f}").replace(".", ",")
@@ -24,7 +26,7 @@ class Ratings:
         self.base = {c: ((s[0] + 30 * ph) / (s[2] + 30), (s[1] + 30 * pa) / (s[2] + 30)) for c, s in sums.items()}
         self.n, rows = {}, {}
         for g in gs:
-            w = .5 ** ((now - day(g[AT])).days / 120)
+            w = .5 ** ((now - day(g[AT])).days / HALFLIFE[sport])
             bh, ba = self.base[g[COMP]]
             for t, o, f, a, bf, bg in ((g[HID], g[AID], g[HS], g[AS], bh, ba), (g[AID], g[HID], g[AS], g[HS], ba, bh)):
                 rows.setdefault(t, []).append((o, f, a, bf, bg, w)); self.n[t] = self.n.get(t, 0) + 1
@@ -38,12 +40,13 @@ class Ratings:
                     A[t] = (sum(w * f for o, f, a, bf, bg, w in rs) + 5) / (sum(w * bf * self.dfn[o] for o, f, a, bf, bg, w in rs) + 5)
                     D[t] = (sum(w * a for o, f, a, bf, bg, w in rs) + 5) / (sum(w * bg * self.att[o] for o, f, a, bf, bg, w in rs) + 5)
                 else:
-                    k = sum(r[5] for r in rs) + 3
+                    k = sum(r[5] for r in rs) + SHRINK
                     A[t] = sum(w * (f - bf - self.dfn[o]) for o, f, a, bf, bg, w in rs) / k
                     D[t] = sum(w * (a - bg - self.att[o]) for o, f, a, bf, bg, w in rs) / k
             self.att, self.dfn = A, D
 
     def expect(self, comp, h, a):
+        if comp in NO_OWN: return None
         if min(self.n.get(h, 0), self.n.get(a, 0)) < MIN_GAMES or min(self.opp[h], self.opp[a]) < MIN_OPP: return None
         bh, ba = self.base.get(comp, PRIOR[self.sport])
         if self.sport == 1: return bh * self.att[h] * self.dfn[a], ba * self.att[a] * self.dfn[h]
@@ -77,9 +80,9 @@ def own_prob(sport, ln, o, exp):
     t, k = ln["type"], o["num"]
     if sport == 2:
         m, s = exp[0] - exp[1], exp[0] + exp[1]
-        if t == 33: p = phi(m / 12); return p if k == 1 else 1 - p
-        if t == 35 and o.get("lead") is not None: return phi(((m if k == 1 else -m) + o["lead"]) / 12)
-        if t == 34 and line_of(ln): p = phi((s - line_of(ln)) / 17); return p if k == 2 else 1 - p
+        if t == 33: p = phi(m / SD_DIFF); return p if k == 1 else 1 - p
+        if t == 35 and o.get("lead") is not None: return phi(((m if k == 1 else -m) + o["lead"]) / SD_DIFF)
+        if t == 34 and line_of(ln): p = phi((s - line_of(ln)) / SD_SUM); return p if k == 2 else 1 - p
         return None
     f = FIRST_HALF if t in (5, 9, 127) else 1
     lh, la = exp[0] * f, exp[1] * f
