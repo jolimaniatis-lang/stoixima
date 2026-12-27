@@ -15,8 +15,11 @@ const at = s => `${dayName(s.slice(0, 10))}, ${hm(s)}`;
 const store = { get() { try { return JSON.parse(localStorage.z || "{}"); } catch { return {}; } }, set() { try { localStorage.z = JSON.stringify(st); } catch { } } };
 const ico = (k, c = "") => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICO[k] || ICO.x}</svg>`;
 const hex = (c, d) => /^#[0-9a-f]{6}$/i.test(c || "") ? c : d;
-const shirt = (c = []) => `<svg class="shirt" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 2.500 6l1.800 5L7 10v11h10V10l2.700 1 1.800-5L16 3c-.8 1.600-2.200 2.400-4 2.400S8.800 4.600 8 3z" fill="${hex(c?.[0], "#8a978f")}"/><path d="M8 3 2.500 6l1.800 5L7 10V6zM16 3l5.500 3-1.800 5L17 10V6z" fill="${hex(c?.[1], "#dfe6e1")}"/><path class="edge" d="M8 3 2.500 6l1.800 5L7 10v11h10V10l2.700 1 1.800-5L16 3c-.8 1.600-2.200 2.400-4 2.400S8.800 4.600 8 3z"/></svg>`;
-const flag = (s, sp) => FLAGS.has(s) ? `<img class="fl" src="flags/${s}.svg" alt="" width="22" height="22" loading="lazy">` : `<span class="fl ball s${+sp}">${ico(sp)}</span>`;
+const sw = (c = []) => `<svg class="sw" viewBox="0 0 14 22" aria-hidden="true"><path d="M5 1h8L9 21H1z" fill="${hex(c?.[0], "#8b949c")}"/><path d="M9.500 1H13L9 21H5.500z" fill="${hex(c?.[1], "#d5dade")}"/><path class="edge" d="M5 1h8L9 21H1z"/></svg>`;
+const caps = s => esc(String(s).toLocaleUpperCase("el"));
+const long = s => { const n = Math.max(...String(s).split(/[\s-]+/).map(w => w.length)); return n > 11 ? ` class="xl"` : n > 8 ? ` class="lg"` : ""; };
+const MARK = `<svg class="mark" viewBox="0 0 26 32" aria-hidden="true"><path d="M13.500 1H25l-5.300 30H8.700l3.500-19.700L3 15.600 4.500 7z"/></svg>`;
+const flag = (s, sp) => FLAGS.has(s) ? `<img class="fl" src="flags/${s}.svg" alt="" width="22" height="22" loading="lazy">` : `<span class="fl ic">${ico(sp)}</span>`;
 const plain = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/ς/g, "σ");
 let ix, M, tab = "an", day, seq = 0, PK = {}, topY = {};
 let st = Object.assign({ sport: 0, slip: [] }, store.get()); if (!Array.isArray(st.slip)) st.slip = [];
@@ -42,25 +45,25 @@ const gm = g => ({ id: g.id, at: g.at, sport: g.sport, home: { name: g.h }, away
 const over = g => g.st === 4 ? 2 : g.at <= nowAth() ? 1 : 0;
 const place = g => [g.cn, g.comp].filter((x, i, a) => x && a.indexOf(x) === i).join(", ");
 const byWorth = (a, b) => a.tp - b.tp || b.rank - a.rank || (a.at < b.at ? -1 : 1);
-const field = sp => `<svg class="pitch" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${sp === 2 ? `<path d="M200 0v220M0 40h20a95 70 0 0 1 0 140H0M400 40h-20a95 70 0 0 0 0 140h20M0 78h78v64H0M400 78h-78v64h78"/><circle cx="200" cy="110" r="34"/>` : `<path d="M200 0v220M0 46h62v128H0M400 46h-62v128h62M0 80h24v60H0M400 80h-24v60h24M62 88a30 30 0 0 1 0 44M338 88a30 30 0 0 0 0 44"/><circle cx="200" cy="110" r="42"/>`}</svg>`;
+const field = sp => `<span class="bg ${sp === 2 ? "court" : "pitch"}" aria-hidden="true"></span>`;
 function odds3(g) {      // κουτάκια 1 Χ 2 ή νικητής
   const m = gm(g), l = g.ml?.[0], n = l ? l.options.length : g.odds.length, lab = n === 3 ? ["1", "Χ", "2"] : ["1", "2"];
   if (l) return `<div class="os">${l.options.map((o, i) => box(m, l, o, lab[i])).join("")}</div>`;
   return n > 1 && n < 4 ? `<div class="os">${g.odds.map((o, i) => `<span class="o flat"><span>${lab[i]}</span><b>${n2(o)}</b></span>`).join("")}</div>` : "";
 }
 function card(g, showComp) {
-  const ov = over(g), open = g.deep && ov !== 2, T = (n, c, s) => `<span class="tm">${shirt(c)}<b>${esc(n)}</b>${ov === 2 && s >= 0 ? `<strong>${+s}</strong>` : ""}</span>`;
-  const head = `<span class="mt1"><span class="t">${ov === 2 ? "Τέλος" : ov ? "Ξεκίνησε" : hm(g.at)}</span>${showComp ? `<span class="cp">${flag(g.cs, g.sport)}${esc(place(g))}</span>` : ""}${open ? `<span class="an">Ανάλυση${ico("go")}</span>` : ""}</span>`;
-  const wrap = x => open ? `<button class="hit" data-m="${+g.id}">${x}</button>` : `<div class="hit">${x}</div>`;
-  const teams = `<span class="tms">${T(g.h, g.hc, g.hs)}${T(g.a, g.ac, g.as)}</span>`;
+  const ov = over(g), open = g.deep && ov !== 2, T = (n, c, s) => `<span class="tm">${sw(c)}<b>${esc(n)}</b>${ov === 2 && s >= 0 ? `<strong>${+s}</strong>` : ""}</span>`;
+  const inner = `${showComp ? `<span class="cp">${flag(g.cs, g.sport)}${esc(place(g))}</span>` : ""}<span class="t">${ov === 2 ? "Τέλος" : ov ? "Ξεκίνησε" : hm(g.at)}</span><span class="tms">${T(g.h, g.hc, g.hs)}${T(g.a, g.ac, g.as)}</span>${open ? ico("go", "go") : ""}`;
+  const top = open ? `<button class="hit" data-m="${+g.id}" aria-label="Ανάλυση: ${esc(g.h)}, ${esc(g.a)}">${inner}</button>` : `<div class="hit">${inner}</div>`;
   if (g.sport === 2 && !ov && g.ml?.length > 1) {
     const m = gm(g), cell = (l, i) => { if (!l) return `<span class="o flat"></span>`; const o = l.options[i]; return box(m, l, o, l.type === 33 ? "" : l.type === 35 ? (o.lead > 0 ? "+" : "") + String(o.lead).replace(".", ",") : o.name.replace(/^Πάνω από/, "Πάνω").replace(/^Κάτω από/, "Κάτω")); };
     const by = t => g.ml.find(l => l.type === t), L = [by(33), by(35), by(34)];
-    return `<article class="g">${wrap(head + teams)}<div class="grid3"><i>Νικητής</i><i>Χάντικαπ</i><i>Συνολικά</i>${[0, 1].map(i => L.map((l, j) => cell(l, j === 2 ? 1 - i : i)).join("")).join("")}</div></article>`;
+    return `<article class="g">${top}<div class="grid3"><i>Νικητής</i><i>Χάντικαπ</i><i>Συνολικά</i>${[0, 1].map(i => L.map((l, j) => cell(l, j === 2 ? 1 - i : i)).join("")).join("")}</div></article>`;
   }
-  return `<article class="g${ov ? " past" : ""}">${wrap(head + teams)}${ov ? "" : odds3(g)}</article>`;
+  return `<article class="g${ov ? " past" : ""}">${top}${ov ? "" : odds3(g)}</article>`;
 }
-const hero = g => `<article class="hero h${g.sport}">${field(g.sport)}<button class="hit" data-m="${+g.id}"><span class="cp">${flag(g.cs, g.sport)}${esc(place(g))}</span><span class="duo"><span>${shirt(g.hc)}<b>${esc(g.h)}</b></span><span class="hr">${hm(g.at)}<small>${dayName(g.at.slice(0, 10))}</small></span><span>${shirt(g.ac)}<b>${esc(g.a)}</b></span></span></button>${odds3(g)}</article>`;
+const pan = x => x ? `<div class="pan">${x}</div>` : "";
+const hero = g => `<article class="hero">${field(g.sport)}<button class="hit" data-m="${+g.id}"><span class="cp">${flag(g.cs, g.sport)}<span>${esc(place(g))}</span><em>${dayName(g.at.slice(0, 10))} ${hm(g.at)}</em></span><span class="big">${sw(g.hc)}<b>${caps(g.h)}</b></span><span class="big">${sw(g.ac)}<b>${caps(g.a)}</b></span></button>${odds3(g)}</article>`;
 const compList = gs => { const c = {}; gs.forEach(g => { (c[g.ci] ??= { g, n: 0 }).n++; }); return Object.values(c).sort((a, b) => byWorth(a.g, b.g)); };
 
 /* ---------- αρχική ---------- */
@@ -77,16 +80,16 @@ function home() {
     const top = mix.slice(0, 6), rest = deep.filter(g => !top.includes(g)).slice(0, 14).sort((a, b) => a.at < b.at ? -1 : 1);
     body = `${top.length ? `<h2>Κορυφαίοι αγώνες</h2><div class="car">${top.map(hero).join("")}</div>` : ""}
     <h2>Δημοφιλείς διοργανώσεις</h2><div class="car chips">${compList(up.filter(g => g.deep)).slice(0, 12).map(({ g, n }) => `<button data-c="${+g.ci}">${flag(g.cs, g.sport)}<span><small>${esc(g.sn)}</small>${esc(g.comp)}</span></button>`).join("") || `<p class="lead">Καμία για αυτή την ημέρα.</p>`}</div>
-    ${rest.length ? `<h2>Επόμενοι αγώνες</h2>${rest.map(g => card(g, true)).join("")}` : ""}${top.length ? "" : `<p class="empty">Δεν μένουν άλλοι αγώνες με ανάλυση για αυτή την ημέρα. Δες την επόμενη.</p>`}`;
+    ${rest.length ? `<h2>Επόμενοι αγώνες</h2>${pan(rest.map(g => card(g, true)).join(""))}` : ""}${top.length ? "" : `<p class="empty">Δεν μένουν άλλοι αγώνες με ανάλυση για αυτή την ημέρα. Δες την επόμενη.</p>`}`;
   } else {
     const gs = on.filter(g => g.sport === st.sport);
     body = compList(gs).sort((a, b) => gs.some(g => g.ci === b.g.ci && !over(g)) - gs.some(g => g.ci === a.g.ci && !over(g)) || gs.some(g => g.ci === b.g.ci && g.deep) - gs.some(g => g.ci === a.g.ci && g.deep) || byWorth(a.g, b.g))
-      .map(({ g }) => `<section>${compHead(g)}${gs.filter(x => x.ci === g.ci).sort((x, y) => over(x) - over(y) || (x.at < y.at ? -1 : 1)).map(x => card(x)).join("")}</section>`).join("") || `<p class="empty">Δεν υπάρχουν αγώνες για αυτή την ημέρα. Δοκίμασε άλλη ημέρα ή άλλο άθλημα.</p>`;
+      .map(({ g }) => `<section>${compHead(g)}<div class="pan">${gs.filter(x => x.ci === g.ci).sort((x, y) => over(x) - over(y) || (x.at < y.at ? -1 : 1)).map(x => card(x)).join("")}</div></section>`).join("") || `<p class="empty">Δεν υπάρχουν αγώνες για αυτή την ημέρα. Δοκίμασε άλλη ημέρα ή άλλο άθλημα.</p>`;
   }
   const b = ix.base, n = x => x.toLocaleString("el-GR");
-  $.innerHTML = `<header class="top"><div class="in"><h1><span class="mark" aria-hidden="true">1</span>Άσος</h1>
+  $.innerHTML = `<header class="top"><div class="in"><h1 aria-label="Άσος">${MARK}<span>ΑΣΟΣ</span></h1>
   <div class="days">${days.map(d => `<button data-day="${esc(d)}" aria-pressed="${d === day}">${esc(dayName(d))}<small>${dm(d)}</small></button>`).join("")}</div></div>
-  <nav class="sports" aria-label="Άθλημα">${sports.map(([i, s]) => `<button data-sport="${+i}" aria-pressed="${i === st.sport}"><span class="ball s${+i}">${ico(i)}</span>${esc(s)}</button>`).join("")}</nav></header>
+  <nav class="sports" aria-label="Άθλημα">${sports.map(([i, s]) => `<button data-sport="${+i}" aria-pressed="${i === st.sport}">${ico(i)}${esc(s)}</button>`).join("")}</nav></header>
   <main>${body}<footer>Σε κάθε κουτάκι βλέπεις την καλύτερη τιμή από Stoiximan, Novibet και Superbet, ή την ενδεικτική όπου δεν υπάρχουν. Ενημέρωση ${when(ix.updated)}. Η βάση έχει ${n(b.games)} αγώνες και ${n(b.teams)} ομάδες.</footer></main>`;
   $.querySelector('.sports [aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "center" });
 }
@@ -103,12 +106,12 @@ function results(q) {
   const live = ix.games.filter(g => over(g) !== 2), all = compList(live), out = document.getElementById("res");
   if (!w) { const pop = all.filter(c => c.g.tp < 99); out.innerHTML = `${pop.length ? `<h2>Δημοφιλείς</h2><div class="rows">${pop.map(row).join("")}</div>` : ""}<h2>Όλες</h2><div class="rows">${all.filter(c => c.g.tp === 99).sort((a, b) => (a.g.cn || "Ω").localeCompare(b.g.cn || "Ω", "el") || a.g.comp.localeCompare(b.g.comp, "el")).map(row).join("")}</div>`; return; }
   const cs = all.filter(c => plain(`${c.g.cn} ${c.g.comp}`).includes(w)), gs = live.filter(g => plain(`${g.h} ${g.a}`).includes(w)).sort((a, b) => a.at < b.at ? -1 : 1).slice(0, 20);
-  out.innerHTML = `${cs.length ? `<h2>Διοργανώσεις</h2><div class="rows">${cs.map(row).join("")}</div>` : ""}${gs.length ? `<h2>Αγώνες</h2>${gs.map(g => `<p class="dy">${dayName(g.at.slice(0, 10))}</p>${card(g, true)}`).join("")}` : ""}${cs.length + gs.length ? "" : `<p class="empty">Δεν βρέθηκε κάτι. Δοκίμασε μέρος του ονόματος, ίσως με λατινικά γράμματα.</p>`}`;
+  out.innerHTML = `${cs.length ? `<h2>Διοργανώσεις</h2><div class="rows">${cs.map(row).join("")}</div>` : ""}${gs.length ? `<h2>Αγώνες</h2>${gs.map(g => `<p class="dy">${dayName(g.at.slice(0, 10))}</p>${pan(card(g, true))}`).join("")}` : ""}${cs.length + gs.length ? "" : `<p class="empty">Δεν βρέθηκε κάτι. Δοκίμασε μέρος του ονόματος, ίσως με λατινικά γράμματα.</p>`}`;
 }
 function comp(ci) {
   const gs = ix.games.filter(g => g.ci === ci).sort((a, b) => a.at < b.at ? -1 : 1), days = [...new Set(gs.map(g => g.at.slice(0, 10)))];
   if (!gs.length) return fail("Αυτή η διοργάνωση δεν έχει αγώνες τις επόμενες ημέρες.");
-  $.innerHTML = `${bar(`${flag(gs[0].cs, gs[0].sport)}<span><small>${esc(gs[0].cn || gs[0].sn)}</small>${esc(gs[0].comp)}</span>`, 1)}<main>${days.map(d => `<h2>${dayName(d)} <small class="dt">${dm(d)}</small></h2>${gs.filter(g => g.at.startsWith(d)).sort((x, y) => over(x) - over(y)).map(g => card(g)).join("")}`).join("")}</main>`;
+  $.innerHTML = `${bar(`${flag(gs[0].cs, gs[0].sport)}<span><small>${esc(gs[0].cn || gs[0].sn)}</small>${esc(gs[0].comp)}</span>`, 1)}<main>${days.map(d => `<h2>${dayName(d)} <small class="dt">${dm(d)}</small></h2>${pan(gs.filter(g => g.at.startsWith(d)).sort((x, y) => over(x) - over(y)).map(g => card(g)).join(""))}`).join("")}</main>`;
 }
 
 /* ---------- δελτίο ---------- */
@@ -122,7 +125,7 @@ async function slip(me) {
 function drawSlip() {
   const S = st.slip, same = S.length !== new Set(S.map(x => x.id)).size, now = nowAth(), gone = S.some(x => x.at <= now || x.old);
   const T = ["Stoiximan", "Novibet", "Superbet"].map(b => { const miss = S.filter(x => !x.books[b]).length; return { b, miss, t: miss ? 0 : S.reduce((p, x) => p * x.books[b], 1) }; }), best = Math.max(...T.map(x => x.t)), prob = S.reduce((p, x) => p * x.p, 1);
-  $.innerHTML = `${bar("Δελτίο")}<main>${S.length ? `<div class="slip">${S.map(x => `<div class="sl"><span class="ball s${+x.sport}">${ico(x.sport)}</span><div><b>${esc(x.pick)}</b><span>${esc(x.market)}</span><button class="lnk" data-m="${+x.id}">${esc(x.h)} - ${esc(x.a)}</button><span>${x.at <= now ? `<em class="up">Ξεκίνησε</em>` : at(x.at)}${x.old && x.at > now ? `. <em class="up">Η τιμή μπορεί να είναι παλιά</em>` : ""}</span></div><strong>${n2(Math.max(x.odd * !Object.keys(x.books).length, ...Object.values(x.books)))}</strong><button class="rm" data-rm="${esc(x.k)}" aria-label="Αφαίρεση: ${esc(x.pick)}">${ico("del")}</button></div>`).join("")}</div>
+  $.innerHTML = `${bar("Δελτίο")}<main>${S.length ? `<div class="slip">${S.map(x => `<div class="sl">${ico(x.sport)}<div><b>${esc(x.pick)}</b><span>${esc(x.market)}</span><button class="lnk" data-m="${+x.id}">${esc(x.h)} - ${esc(x.a)}</button><span>${x.at <= now ? `<em class="up">Ξεκίνησε</em>` : at(x.at)}${x.old && x.at > now ? `. <em class="up">Η τιμή μπορεί να είναι παλιά</em>` : ""}</span></div><strong>${n2(Math.max(x.odd * !Object.keys(x.books).length, ...Object.values(x.books)))}</strong><button class="rm" data-rm="${esc(x.k)}" aria-label="Αφαίρεση: ${esc(x.pick)}">${ico("del")}</button></div>`).join("")}</div>
   <h2>${S.length > 1 ? "Σύνολο ανά εταιρεία" : "Τιμή ανά εταιρεία"}</h2>
   ${same ? `<p class="lead">Έχεις δύο επιλογές από τον ίδιο αγώνα. Οι εταιρείες τις τιμολογούν μαζί με δικό τους τρόπο, οπότε το σύνολο δεν βγαίνει με πολλαπλασιασμό. Δες το μέσα στην εταιρεία.</p>` : `<div class="tot">${T.map(x => `<div class="${x.t && x.t === best ? "win" : ""}"><span>${x.b}</span><b>${x.t ? n2(x.t) : "-"}</b><small>${x.miss ? (x.miss === S.length ? "Δεν έχει τιμές" : `Λείπ${x.miss === 1 ? "ει 1 τιμή" : `ουν ${x.miss} τιμές`}`) : x.t === best ? "Η καλύτερη" : `${n2(best - x.t)} λιγότερο`}</small></div>`).join("")}</div>
   <p class="lead">Με βάση τις αποδόσεις, ${S.length > 1 ? "το δελτίο βγαίνει ολόκληρο" : "η επιλογή βγαίνει"} περίπου <b>${prob >= .1 ? pc(prob) : (prob * 100).toFixed(1).replace(".", ",") + "%"}</b> των φορών.</p>`}
@@ -135,9 +138,9 @@ const TABS = { od: "Αποδόσεις", an: "Ανάλυση", ab: "Απουσί
 function match(m) {
   M = m;
   const w = m.lines.find(l => l.type === 1 || l.type === 33), P = w && w.options, lab = P && P.length === 3 ? ["1", "Χ", "2"] : ["1", "2"];
-  $.innerHTML = `<header class="top mt h${m.sport}">${field(m.sport)}<div class="in"><button class="back" data-back aria-label="Πίσω">${ico("back")}</button><p class="cn">${esc(m.compName)}</p>
-  <h1 class="duo"><span>${shirt(m.home.colors)}<b>${esc(m.home.name)}</b></span><span class="hr">${hm(m.at)}<small>${dayName(m.at.slice(0, 10))}</small></span><span>${shirt(m.away.colors)}<b>${esc(m.away.name)}</b></span></h1>
-  ${P ? `<div class="pr" aria-label="Πιθανότητες αγοράς">${P.map((o, i) => `<span class="${i === 0 ? "h" : i === P.length - 1 ? "a" : "d"}" style="flex-grow:${(o.market * 100).toFixed(1)}"><small>${lab[i]}</small>${pc(o.market)}</span>`).join("")}</div>` : ""}</div></header>
+  $.innerHTML = `<header class="top mt">${field(m.sport)}<div class="in"><button class="back" data-back aria-label="Πίσω">${ico("back")}</button><p class="cn">${esc(m.compName)}</p>
+  <h1 class="duo"><span>${sw(m.home.colors)}<b${long(m.home.name)}>${caps(m.home.name)}</b></span><span class="hr">${hm(m.at)}<small>${dayName(m.at.slice(0, 10))}</small></span><span>${sw(m.away.colors)}<b${long(m.away.name)}>${caps(m.away.name)}</b></span></h1>
+  ${P ? `<div class="pr" aria-label="Πιθανότητες αγοράς">${P.map((o, i) => `<span class="${i === 0 ? "h" : i === P.length - 1 ? "a" : "d"}" style="flex-grow:${(o.market * 100).toFixed(1)}"><small>${lab[i]}</small><b>${pc(o.market)}</b><i></i></span>`).join("")}</div>` : ""}</div></header>
   <nav class="tabs" role="tablist">${Object.entries(TABS).map(([k, t]) => `<button role="tab" id="t-${k}" data-tab="${k}" aria-controls="panel" aria-selected="${k === tab}">${t}</button>`).join("")}</nav>
   <main id="panel" role="tabpanel" aria-labelledby="t-${tab}">${panel()}</main>`;
 }

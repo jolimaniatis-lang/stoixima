@@ -1,4 +1,4 @@
-const C = "asos-1", SHELL = ["./", "app.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "fonts/manrope-greek-wght-normal.woff2", "fonts/manrope-latin-wght-normal.woff2", "fonts/fira-sans-extra-condensed-greek-700-normal.woff2", "fonts/fira-sans-extra-condensed-latin-700-normal.woff2"];
+const C = "asos-2", SHELL = ["./", "app.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "img/pitch.webp", "img/court.webp", "fonts/inter-greek-wght-normal.woff2", "fonts/inter-latin-wght-normal.woff2", "fonts/sofia-sans-condensed-greek-wght-normal.woff2", "fonts/sofia-sans-condensed-latin-wght-normal.woff2"];
 self.addEventListener("install", e => e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => clients.claim())));
 // πρώτα το δίκτυο, ώστε να μη μένουν παλιές αποδόσεις· η μνήμη μόνο όταν δεν υπάρχει σύνδεση
