@@ -2,6 +2,7 @@
 Μία κλήση = όλο το άθλημα. Κλειδί ΜΟΝΟ από τη μεταβλητή JOJAPI_KEY. Χωρίς κλειδί δεν γίνεται τίποτα.
 Αυστηρό ταίριασμα: ίδια ώρα, όμοια ονόματα, τιμή κοντά στην ενδεικτική. Ό,τι δεν ταιριάζει, δεν δείχνεται."""
 import gzip, json, os, re, unicodedata, urllib.request
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 from zoneinfo import ZoneInfo
@@ -17,12 +18,12 @@ def due(db, book, now):
     """Ώρα για νέα ενημέρωση; Μετράει τις κλήσεις των τελευταίων 31 ημερών, ώστε να μη ξεπερνιέται ποτέ το δωρεάν όριο."""
     slots = [now.replace(hour=h, minute=0, second=0, microsecond=0) for h in SLOTS]
     start = max([s for s in slots if s <= now] or [slots[-1] - timedelta(1)])
-    last = db.execute("select max(at) from calls where book=?", (book,)).fetchone()[0]
+    last = db.execute("select max(at) from done where book=?", (book,)).fetchone()[0]
     used = db.execute("select count(*) from calls where book=? and at>?", (book, (now - timedelta(31)).isoformat())).fetchone()[0]
     return used + 2 <= MONTH_MAX and (not last or datetime.fromisoformat(last) < start)
 
 def fetch(book, sport):
-    req = urllib.request.Request(f"https://jojapi.com/api/{book}-odds/v1/data/site_pregame_{book}_{SPORT[sport]}.json", headers={"X-JoJAPI-Key": os.environ["JOJAPI_KEY"], "Accept-Encoding": "gzip", "Accept": "application/json", "User-Agent": "stoixima"})
+    req = urllib.request.Request(f"https://{book}.jojapi.net/v1/data/site_pregame_{book}_{SPORT[sport]}.json", headers={"X-JoJAPI-Key": os.environ["JOJAPI_KEY"], "Accept-Encoding": "gzip", "Accept": "application/json", "User-Agent": "stoixima"})
     with urllib.request.urlopen(req, timeout=90) as r:
         raw = r.read(); d = json.loads(gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw)
     if d.get("status", "ok") != "ok": raise RuntimeError("η πηγή δηλώνει " + str(d["status"]))
@@ -34,6 +35,10 @@ def two_way(name):
     if re.search(r"handicap|spread", name, re.I): return 35
     if re.search(r"total|over|under", name, re.I): return 34
     if re.search(r"winner|win the match|result|money", name, re.I): return 33
+
+def names_seen(data):
+    """Ονόματα αγορών μπάσκετ στο αρχείο, για να φαίνεται στο ημερολόγιο αν άλλαξε κάτι."""
+    return Counter(re.findall(r'"(?:betTypeSysname|type|name)": "([^"]{3,60})", "(?:marketCaption|useInstanceCaption|typeId)"', json.dumps(data))).most_common(25)
 
 def stoiximan(data, sport):
     T = {"MRES": 1, "HCTG": 3, "BTSC": 12, "DBLC": 14, "OUH1": 9, "DNOB": 15}
@@ -116,11 +121,14 @@ def update(db, games, now, errors):
     if not os.environ.get("JOJAPI_KEY"): return
     for book in BOOKS:
         if not due(db, book, now): continue
+        ok = False
         for sport in SPORT:
             db.execute("insert into calls values(?,?)", (book, now.isoformat()))
-            try: events = list(globals()[book](fetch(book, sport), sport))
+            try:
+                raw = fetch(book, sport); events = list(globals()[book](raw, sport))
+                if sport == 2 and book != "superbet": print("  ονόματα αγορών", book, names_seen(raw))
             except Exception as e: errors.append(f"{BOOKS[book]} {SPORT[sport]}: {type(e).__name__} {str(e)[:80]}"); continue
-            hit = 0
+            hit, ok, found = 0, True, set()
             for names, at, radar, odds in events:
                 gid = match(names, at, games[sport])
                 if radar:
@@ -131,8 +139,10 @@ def update(db, games, now, errors):
                 old = db.execute("select lines from books where game=? and book=?", (gid, book)).fetchone()
                 old = {tuple(k): o for *k, _, o in json.loads(old[0])} if old else {}
                 db.execute("insert or replace into books values(?,?,?,?)", (gid, book, now.isoformat(timespec="minutes"), json.dumps([[*k, v, old.get(k, v)] for k, v in odds.items()])))
-                hit += 1
+                hit += 1; found.add(gid)
             print(BOOKS[book], SPORT[sport], "αγώνες στο αρχείο", len(events), "ταίριαξαν", hit, "από", len(games[sport]))
+            print("  αγορές:", dict(Counter(k[0] for *_, o in events for k in o)), "· δεν βρέθηκαν:", [f"{h} - {a}" for i, _, h, a in games[sport] if i not in found][:12])
+        if ok: db.execute("insert into done values(?,?)", (book, now.isoformat()))      # αν απέτυχαν όλα, ξαναδοκιμάζει στην επόμενη εκτέλεση
 
 def line(ln):
     if ln["type"] in (11, 35): return next((float(o["lead"]) for o in ln["options"] if o["num"] == 1 and o.get("lead") is not None), None)

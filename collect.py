@@ -52,6 +52,7 @@ def opened(path):
     create table if not exists absences(game int, player int, team int, name text, reason text, primary key(game, player));
     create table if not exists days(d text primary key);
     create table if not exists calls(book text, at text);
+    create table if not exists done(book text, at text);
     create table if not exists books(game int, book text, at text, lines text, primary key(game, book));
     create table if not exists radar(id text primary key, game int);""")
     return db
@@ -134,7 +135,8 @@ def detail(db, g, now, tables):
             "stats": [[k, v, cols["a"][k]] for k, v in cols["h"].items() if k in cols["a"]], "book": "365Scores", "updated": now}
 
 def players(db, comp, now):
-    for t in ((get("stats/", competitions=comp).get("stats") or {}).get("athletesStats") or {}).get("tables", []):
+    st = get("stats/", competitions=comp).get("stats")
+    for t in ((st.get("athletesStats") or {}).get("tables") or []) if isinstance(st, dict) else []:      # κάποιες διοργανώσεις δεν έχουν στατιστικά παικτών
         db.executemany("insert or replace into players values(?,?,?,?,?,?,?)", [(comp, r["entity"]["id"], r["entity"]["competitorId"], r["entity"]["name"], t["name"], r["stats"][0]["value"], now) for r in t["rows"] if r.get("stats")])
 
 def dump(path, x):

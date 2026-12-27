@@ -109,7 +109,7 @@ assert books.match(["Manchester United", "Arsenal"], t0, G[:1]) is None      # �
 import sqlite3 as Q; d2 = collect.opened(":memory:"); T0 = datetime(2026, 12, 1, 8, 5, tzinfo=books.ATH); k = 0
 for h in range(24 * 40):      # 40 ημέρες, έλεγχος κάθε ώρα: ποτέ πάνω από το δωρεάν όριο σε 31 ημέρες
     t = T0 + timedelta(hours=h)
-    if books.due(d2, "novibet", t): d2.executemany("insert into calls values(?,?)", [("novibet", t.isoformat())] * 2)
+    if books.due(d2, "novibet", t): d2.executemany("insert into calls values(?,?)", [("novibet", t.isoformat())] * 2); d2.execute("insert into done values(?,?)", ("novibet", t.isoformat()))
     k = max(k, d2.execute("select count(*) from calls where at>?", ((t - timedelta(31)).isoformat(),)).fetchone()[0])
 assert 180 <= k <= 190, k
 print("ΟΛΑ ΣΩΣΤΑ")
