@@ -258,6 +258,8 @@ def main(out):
     db.commit()
     # έλεγχοι σε παλιούς αγώνες, μία φορά την εβδομάδα (ή κάθε φορά όσο μαζεύονται ακόμη οι συνθέσεις)
     fresh = (now - timedelta(7)).isoformat()
+    if db.execute("select v from meta where k='version'").fetchone() != (model.VERSION,):
+        db.execute("delete from meta"); db.execute("insert into meta values('version',?,?)", (model.VERSION, now.isoformat()))
     for s in (1, 2, 3):
         for k, fn in ((f"check{s}", track.check), (f"miss{s}", track.absences)):
             r = db.execute("select at from meta where k=?", (k,)).fetchone()
