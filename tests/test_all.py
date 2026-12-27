@@ -18,7 +18,7 @@ def fake(path, **q):
         return {"games": gs, "sports": [{"id": 1, "name": "Ποδόσφαιρο"}, {"id": 2, "name": "Μπάσκετ"}], "competitions": [{"id": 7, "countryId": 1, "popularityRank": 9}, {"id": 85, "countryId": 13, "popularityRank": 5}]}
     if path == "standings/":
         x = next(x for x in FX.values() if x["comp"] == q["competitions"])
-        return {"standings": [{"rows": [{"competitor": {"id": t, "name": n}, "position": p, "gamePlayed": g, "points": s, "destinationNum": d} for p, t, n, g, s, d in x["st"]], "destinations": x["dest"]}]}
+        return {"standings": [{"rows": [{"competitor": {"id": t, "name": n}, "position": p, "gamePlayed": g, "points": s, "gamesWon": s, "destinationNum": d} for p, t, n, g, s, d in x["st"]], "destinations": x["dest"]}]}
     if path == "stats/": return {"stats": {"athletesStats": {"tables": [{"name": "Γκολ", "rows": [{"entity": {"id": 65760, "name": "Erling Haaland", "competitorId": 110}, "stats": [{"value": "15"}]}]}]}}} if q["competitions"] == 7 else {}
     x = FX[str(q.get("gameId") or q.get("games") or q.get("game"))]
     if path == "games/h2h/":
@@ -65,6 +65,11 @@ assert db.execute("select count(*) from odds where game=4741940 and line='1|'").
 assert db.execute("select count(*) from days").fetchone()[0] == 10 and len(ix["games"]) == 6 // 3 and all(g["deep"] for g in ix["games"])
 # ακυρωμένος αγώνας δεν μπαίνει στη βάση
 bad = raw([1, "2026-12-01T10:00", 7, 1, "α", 0, 2, "β", 0], 1); bad["statusText"] = "Αναβλήθηκε"; assert collect.row(bad) is None
+row_ = lambda t, pos, pts, dest, grp=None: {"team": t, "pos": pos, "pts": pts, "dest": dest, "grp": grp}
+T = [row_(1, 1, 30, None), row_(2, 2, 29, None), row_(3, 3, 12, None), row_(4, 4, 10, 3)]; P = lambda i, t=T, sp=1: model.pressure("Χ", t[i], t, [{"num": 3, "name": "Relegation"}], sp)
+assert "κορυφή" in P(0) and "1 βαθμό από" in P(1) and "μόλις 2 βαθμούς πάνω" in P(2) and "μέσα στη ζώνη" in P(3) and "1 νίκη από" in P(1, sp=2)
+assert "ζώνη" not in P(3, [dict(r, dest=3) if r["pos"] > 1 else r for r in T])      # πλέι άουτ για το μισό πρωτάθλημα
+G2 = [row_(1, 1, 30, None, 2), row_(9, 1, 20, None, 3), row_(8, 2, 18, None, 3)]; assert "2 βαθμούς από την κορυφή" in P(2, G2)      # κορυφή του δικού της ομίλου
 assert collect.greek({"name": "Mykonos", "competitorNum": 2})["name"] == "Μύκονος"
 h1, h2 = opt(b, 35, 1), opt(b, 35, 2); assert not any(t.startswith("Φόρμα") for t in h1["pro"] + h1["con"]) and any("χάντικαπ" in t for t in h1["pro"] + h1["con"])
 model.MIN_GAMES, model.MIN_OPP = 10, strict; collect.main(out)      # κανονικά όρια: με τόσο μικρή βάση δεν δίνεται εκτίμηση

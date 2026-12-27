@@ -7,7 +7,9 @@ from zoneinfo import ZoneInfo
 import model
 
 ATH, BASE = ZoneInfo("Europe/Athens"), "https://webws.365scores.com/web/"
-DEEP, BACK_DAYS, HISTORY = int(os.environ.get("DEEP", 60)), int(os.environ.get("BACK_DAYS", 30)), 365
+DEEP, BACK_DAYS, HISTORY = int(os.environ.get("DEEP", 100)), int(os.environ.get("BACK_DAYS", 30)), 365
+# διοργανώσεις με προτεραιότητα στην ανάλυση (μετά τις ελληνικές)· από τις υπόλοιπες έως 4 αγώνες η καθεμία
+TOP = [572, 573, 7685, 7, 11, 17, 25, 35, 569, 103, 14, 19, 27, 38]
 NAMES = {3: "Σύνολο γκολ", 7: "Ποιος σκοράρει πρώτος", 12: "Σκοράρουν και οι δύο", 14: "Διπλή ευκαιρία", 9: "Σύνολο γκολ, πρώτο ημίχρονο", 5: "Αποτέλεσμα πρώτου ημιχρόνου", 1: "Τελικό αποτέλεσμα", 11: "Ασιατικό χάντικαπ",
          15: "Νικητής χωρίς ισοπαλία", 137: "Κόρνερ", 126: "Ακριβές σκορ", 127: "Ακριβές σκορ ημιχρόνου", 144: "Ο γηπεδούχος δεν δέχεται γκολ", 145: "Ο φιλοξενούμενος δεν δέχεται γκολ", 143: "Πέναλτι στον αγώνα",
          141: "Κάρτες", 142: "Κόκκινη κάρτα", 139: "Σουτ στην εστία", 140: "Οφσάιντ", 33: "Νικητής", 34: "Σύνολο πόντων", 35: "Χάντικαπ πόντων"}
@@ -88,11 +90,11 @@ def leaders(game):
         if c.get("homePlayer") and c.get("awayPlayer"): out.append({"cat": "Πόντοι" if c["name"] == "PPG" else c["name"], "h": v(c["homePlayer"]), "a": v(c["awayPlayer"])})
     return out
 
-def standing(comp, team):
+def standing(comp, team, sport):
     for s in get("standings/", competitions=comp).get("standings", []):
-        t = [{"team": r["competitor"]["id"], "name": r["competitor"]["name"], "pos": r["position"], "gp": r["gamePlayed"], "pts": int(r["points"]) if r.get("points") else None, "dest": r.get("destinationNum")} for r in s.get("rows", [])]
+        t = [{"team": r["competitor"]["id"], "name": r["competitor"]["name"], "pos": r["position"], "gp": r["gamePlayed"], "grp": r.get("groupNum"), "pts": r.get("gamesWon") if sport == 2 else r.get("points"), "dest": r.get("destinationNum")} for r in s.get("rows", [])]
         if any(r["team"] == team for r in t):
-            return ([], []) if any(r["pts"] is None or not r["pos"] for r in t) else (sorted(t, key=lambda r: r["pos"]), s.get("destinations") or [])
+            return ([], []) if any(r["pts"] is None or not r["pos"] for r in t) else (sorted(({**r, "pts": int(r["pts"])} for r in t), key=lambda r: r["pos"]), s.get("destinations") or [])
     return [], []
 
 def track(db, gid, ls, now):
@@ -110,7 +112,7 @@ def detail(db, g, now, tables):
     hist = [x for s in ("homeCompetitor", "awayCompetitor") for x in h2h[s].get("recentGames") or []] + (h2h.get("h2hGames") or [])
     save(db, hist)
     game = get("game/", gameId=gid)["game"]
-    if g["competitionId"] not in tables: tables[g["competitionId"]] = standing(g["competitionId"], g["homeCompetitor"]["id"])
+    if g["competitionId"] not in tables: tables[g["competitionId"]] = standing(g["competitionId"], g["homeCompetitor"]["id"], sp)
     ls = lines(get("bets/lines/", games=gid).get("lines") or [])
     track(db, gid, ls, now)
     miss = missing(game)
@@ -150,9 +152,14 @@ def main(out):
                           "h": h["name"], "a": a["name"], "hs": h.get("score"), "as": a.get("score"), "st": g.get("statusGroup"), "odds": [o["rate"]["decimal"] for o in od.get("options", []) if o.get("rate")]})
             if g["sportId"] in (1, 2) and g.get("statusGroup") == 2 and od: todo.append(g)
         save(db, j["games"])
-    prio = lambda g: (-(comps[g["competitionId"]].get("countryId") == 13), -comps[g["competitionId"]].get("popularityRank", 0), g["startTime"])
+    def prio(g):
+        c = comps[g["competitionId"]]
+        return (c.get("countryId") != 13, TOP.index(c["id"]) if c["id"] in TOP else 99, -c.get("popularityRank", 0), g["startTime"])
+    todo.sort(key=prio); seen = {}
+    for g in todo: seen[g["competitionId"]] = g["nth"] = seen.get(g["competitionId"], 0) + 1
+    todo = [g for g in todo if g["competitionId"] in TOP or comps[g["competitionId"]].get("countryId") == 13 or g["nth"] <= 4]
     # μισά ποδόσφαιρο, μισά μπάσκετ, ώστε καμία μέρα να μη χάνεται το ένα άθλημα
-    picked = [g for s in (1, 2) for g in sorted((g for g in todo if g["sportId"] == s), key=prio)[:DEEP // 2]]
+    picked = [g for s in (1, 2) for g in [g for g in todo if g["sportId"] == s][:DEEP // 2]]
     tables, deep = {}, []
     for g in picked:
         try: deep.append(detail(db, g, stamp, tables))

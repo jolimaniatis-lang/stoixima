@@ -122,18 +122,21 @@ def key_player(info):
     m = re.search(r"Εμφανίσεις \((\d+)/(\d+)\)", info or "")
     return bool(re.search("σκόρερ", info or "")) or bool(m and int(m[2]) and int(m[1]) / int(m[2]) >= .6)
 
-def pressure(name, row, table, dest):
+def pressure(name, row, table, dest, sport):
     """Βαθμολογική πίεση, μόνο από την πραγματική κατάταξη."""
     if not row or not table: return None
-    zones = {d["num"]: d["name"] for d in dest}
+    zones, table = {d["num"]: d["name"] for d in dest}, [r for r in table if r["grp"] == row["grp"]]
+    unit = ("νίκη", "νίκες") if sport == 2 else ("βαθμό", "βαθμούς")
+    away = lambda n: f"{n} {unit[n != 1]}"
     down = [r for r in table if re.search("relegat|υποβιβ", zones.get(r["dest"], ""), re.I)]
+    if len(down) > len(table) / 3: down = []      # μισό πρωτάθλημα σε πλέι άουτ δεν είναι ζώνη υποβιβασμού
     if row["dest"] in zones and row in down: return f"{name}: {row['pos']}η θέση, μέσα στη ζώνη υποβιβασμού"
     if down and row["pts"] is not None:
         gap = row["pts"] - max(r["pts"] for r in down)
-        if gap <= 3: return f"{name}: {row['pos']}η θέση, {'μόλις ' + str(gap) + (' βαθμό' if gap == 1 else ' βαθμούς') + ' πάνω από' if gap else 'ισόβαθμη με'} τη ζώνη υποβιβασμού"
+        if gap <= 3: return f"{name}: {row['pos']}η θέση, {'μόλις ' + away(gap) + ' πάνω από' if gap else 'ισόβαθμη με'} τη ζώνη υποβιβασμού"
     top = table[0]
     if row["pos"] == 1: return f"{name}: πρώτη στη βαθμολογία, υπερασπίζεται την κορυφή"
-    if row["pts"] is not None and top["pts"] - row["pts"] <= 3: return f"{name}: {row['pos']}η θέση, {top['pts'] - row['pts']} βαθμούς από την κορυφή"
+    if top["pts"] - row["pts"] <= 3: return f"{name}: {row['pos']}η θέση, " + (f"{away(top['pts'] - row['pts'])} από την κορυφή" if top["pts"] > row["pts"] else "ισόβαθμη με την πρώτη")
     return f"{name}: {row['pos']}η θέση"
 
 def facts(m, games):
@@ -167,7 +170,7 @@ def facts(m, games):
         if ab or db: add("Απουσίες", f"{t['name']}: " + "· ".join(x for x in ((f"{len(ab)} εκτός" + (f", βασικοί: {', '.join(p['name'] for p in out[s])}" if out[s] else "")) if ab else "", f"αμφίβολοι: {', '.join(db)}" if db else "") if x),
                         ("a" if s == "h" else "h") if out[s] else "n")
     for t in (H, A):
-        p = pressure(t["name"], next((r for r in m["table"] if r["team"] == t["id"]), None), m["table"], m["dest"])
+        p = pressure(t["name"], next((r for r in m["table"] if r["team"] == t["id"]), None), m["table"], m["dest"], m["sport"])
         if p: add("Πίεση", p)
     return F, past, h2h
 

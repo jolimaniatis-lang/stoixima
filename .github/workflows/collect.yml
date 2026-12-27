@@ -34,7 +34,7 @@ jobs:
           rm -f data/.git
           git worktree prune
       - name: Συλλογή και ανάλυση
-        run: python3 collect.py data
+        run: BACK_DAYS=170 python3 collect.py data
       - name: Αποθήκευση βάσης
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}

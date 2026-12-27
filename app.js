@@ -56,7 +56,10 @@ function match(m) {
   ${m.expect ? `<p class="note">Αναμενόμενο από τη βάση: <b>${m.expect.map(x => String(x).replace(".", ",")).join(" - ")}</b> ${m.sport === 1 ? "γκολ" : "πόντοι"}</p>` : `<p class="note">Δεν δίνουμε ακόμη δική μας εκτίμηση για αυτόν τον αγώνα. Θα εμφανιστεί όταν η βάση μαζέψει αρκετούς αγώνες των δύο ομάδων και των αντιπάλων τους.</p>`}
   <h2>Τι μετράει στον αγώνα</h2>${m.facts.map(f => `<div class="f"><b>${f.kind}</b><span>${esc(f.text)}${side[f.side] ? `<i>${esc(side[f.side])}</i>` : ""}</span></div>`).join("")}
   <h2>Αποδόσεις και ανάλυση</h2><p class="mut">Πηγή: ${esc(m.book)}, ${when(m.updated)}. Είναι ενδεικτικές, έλεγξε την τιμή στη δική σου εταιρεία. Πάτησε μια επιλογή για τα υπέρ και τα κατά.${m.expect ? " Η μπάρα δείχνει την αγορά και η κάθετη γραμμή τη δική μας εκτίμηση." : ""}</p>
-  ${Object.entries(groups).map(([n, ls]) => `<h3>${esc(n)}</h3>${ls.map(l => l.options.map(o => pick(o, l, m)).join("")).join("")}`).join("") || `<p class="note">Δεν έχουν βγει ακόμη αποδόσεις.</p>`}
+  ${Object.entries(groups).map(([n, ls]) => {
+    const h = ls.map(l => l.options.map(o => pick(o, l, m)).join("")).join("");
+    return ls.length > 8 && [126, 127].includes(ls[0].type) ? `<details class="many"><summary>${esc(n)}: δες και τις ${ls.length} επιλογές</summary>${h}</details>` : `<h3>${esc(n)}</h3>${h}`;
+  }).join("") || `<p class="note">Δεν έχουν βγει ακόμη αποδόσεις.</p>`}
   ${ms ? `<h2>Απουσίες</h2>${ms}` : ""}
   ${m.leaders.length ? `<h2>Προσωπικές μονομαχίες</h2>${m.leaders.map(l => `<h3>${esc(l.cat)}</h3><div class="two">${[l.h, l.a].map(p => `<div class="f"><b>${esc(p.name)}</b><span>${p.stats.map(esc).join(", ")}</span></div>`).join("")}</div>`).join("")}` : ""}
   ${m.stats.length ? `<h2>Στατιστικά ανά αγώνα</h2><table><thead><tr><td></td><td>${esc(H)}</td><td>${esc(A)}</td></tr></thead>${m.stats.map(s => `<tr>${s.map(x => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</table>` : ""}
