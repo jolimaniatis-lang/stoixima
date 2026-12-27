@@ -238,7 +238,7 @@ def main(out):
             save(db, day_games(d, sports="1,2").get("games", []))
             if d < today - timedelta(1): db.execute("insert or ignore into days values(?)", (d.isoformat(),))   # το χθες ξαναδιαβάζεται, για αγώνες που τέλειωσαν αργά
         except Exception as e: errors.append(f"{d}: {type(e).__name__}")
-    for d in [d for d in (today - timedelta(i) for i in range(1, HISTORY)) if "t" + d.isoformat() not in old][:BACK_DAYS]:      # το τένις μπήκε αργότερα, έχει δικό του ημερολόγιο
+    for d in [d for d in (today - timedelta(i) for i in range(1, HISTORY)) if "t" + d.isoformat() not in old][:BACK_DAYS * 4]:      # το τένις μπήκε αργότερα, έχει δικό του ημερολόγιο
         if late(18): errors.append("όριο χρόνου στο τένις"); break
         try:
             save(db, day_games(d, sports=3).get("games", []))
@@ -247,10 +247,12 @@ def main(out):
     for c in sorted({g["competitionId"] for g in picked if g["sportId"] != 3}, key=lambda c: db.execute("select coalesce(max(at),'') from players where comp=?", (c,)).fetchone()[0])[:8]:
         try: players(db, c, stamp)
         except Exception as e: errors.append(f"παίκτες {c}: {type(e).__name__} {e} γραμμή {e.__traceback__.tb_next.tb_lineno}")
-    todo_logs = db.execute(f"select id, comp from games where comp in ({','.join(map(str, LOGC))}) and at>? and id not in (select game from logged) order by at desc limit ?", ((now - timedelta(80)).isoformat()[:16], int(os.environ.get("LOGS", 700)))).fetchall()
+    have_props = {r[0] for r in db.execute("select game from props")}
+    want_logs = LOGC | {g["competitionId"]: g["sportId"] for g in picked if g["id"] in have_props}      # και όπου η Superbet δίνει παίκτες
+    todo_logs = db.execute(f"select id, comp from games where comp in ({','.join(map(str, want_logs))}) and at>? and id not in (select game from logged) order by at desc limit ?", ((now - timedelta(80)).isoformat()[:16], int(os.environ.get("LOGS", 700)))).fetchall()
     for gid, c in todo_logs:
         if late(22): errors.append("όριο χρόνου στις συνθέσεις"); break
-        try: log(db, gid, LOGC[c])
+        try: log(db, gid, want_logs[c])
         except Exception as e: errors.append(f"σύνθεση {gid}: {type(e).__name__} {str(e)[:60]}")
     db.execute("delete from logs where game in (select id from games where at<?)", ((now - timedelta(200)).isoformat()[:16],))
     db.commit()

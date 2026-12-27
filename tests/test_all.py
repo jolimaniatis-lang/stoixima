@@ -120,12 +120,12 @@ W = track.won
 assert [W(1, 0, k, 1, 1) for k in (1, 2, 3)] == [0, 1, 0] and W(12, 0, 1, 2, 1) == 1 and W(12, 0, 2, 2, 1) == 0 and W(3, 2.5, 2, 2, 1) == 1 and W(3, 2.5, 1, 2, 1) == 0
 assert W(35, -5.5, 1, 90, 84) == 1 and W(35, -6.5, 1, 90, 84) == 0 and W(35, -6.5, 2, 90, 84) == 1 and W(34, 174, 2, 90, 84) is None and W(60, 0, 2, 1, 2) == 1
 d = collect.opened(":memory:"); o_ = lambda k, own, mk, odd: {"num": k, "own": own, "market": mk, "odd": odd, "name": str(k)}
-M1 = lambda i, at: {"id": i, "sport": 2, "at": at, "home": {"id": 1}, "away": {"id": 2}, "missing": [], "data": {"level": "καλή"}, "lines": [{"type": 33, "name": "Νικητής", "opt": None, "options": [o_(1, .7, .6, 1.6), o_(2, .3, .4, 2.4)]}]}
+M1 = lambda i, at: {"id": i, "sport": 2, "at": at, "home": {"id": 1}, "away": {"id": 2}, "missing": [], "data": {"level": "καλή"}, "lines": [{"type": 33, "name": "Νικητής", "opt": None, "options": [o_(1, .7, .59, 1.6), o_(2, .3, .41, 2.4)]}]}
 track.record(d, M1(5, "2026-12-26T20:00"), "2026-12-26T14:00+02:00"); track.record(d, M1(5, "2026-12-26T20:00"), "2026-12-26T17:00+02:00"); track.record(d, M1(6, "2026-12-26T12:00"), "2026-12-26T14:00+02:00")
 assert d.execute("select count(*), min(at) from pred").fetchone() == (2, "2026-12-26T17:00+02:00")      # μένει μόνο η τελευταία πριν την έναρξη, ποτέ μετά
 assert track.summary(d)["wait"] == 1 and track.summary(d)["last"] == []
 d.execute("insert into games values(5,2,'2026-12-26T20:00',103,1,'Α',90,2,'Β',80)"); S = track.summary(d)
-assert S["wait"] == 0 and S["gap"] == {"n": 1, "won": 1, "own": .7, "market": .6, "money": .6} and S["pick"] == [1, 1, .7] and S["last"][0]["y"] == 1 and S["sports"] == [[2, 1, .09, .16]]
+assert S["wait"] == 0 and S["gap"] == {"n": 1, "won": 1, "own": .7, "market": .6, "money": .6} and S["pick"] == [1, 1, .7] and S["last"][0]["y"] == 1 and S["sports"] == [[2, 1, .09, .1681]]
 g_ = track.gaps([M1(5, "2026-12-26T20:00")]); assert len(g_) == 1 and g_[0]["o"]["num"] == 1
 # τένις: ο ισχυρότερος έχει μεγαλύτερη πιθανότητα, άθροισμα 1, λίγοι αγώνες = καμία εκτίμηση
 tg = [(i, f"2026-11-{i+1:02d}T10:00", 9, 1, "α", 2, 2, "β", i % 4 == 0) for i in range(20)]; T3 = model.rate(3, tg, datetime(2026, 12, 1)); e3 = T3.expect(9, 1, 2)
@@ -135,9 +135,9 @@ dbl = raw([1, "2026-12-01T10:00", 7, 1, "Α./Β.", 2, 2, "Γ./Δ.", 0], 3); asse
 d = collect.opened(":memory:")
 for i in range(10):
     d.execute("insert into games values(?,2,?,103,1,'Α',90,2,'Β',80)", (i, f"2026-12-{i+1:02d}T20:00"))
-    for p_, mins in ((11, 30), (12, 0 if i >= 5 else 30)): d.execute("insert into logs values(?,?,1,?,?,?,20,5,5,1)", (i, p_, f"Π{p_}", 1 if mins else 3, mins or None))
+    for p_, mins in ((11, 30), (12, 0 if i >= 5 else 30)): d.execute("insert into logs values(?,?,1,?,?,?,30,5,5,1)", (i, p_, f"Π{p_}", 1 if mins else 3, mins or None))
 Q_ = track.Squads(d, 2); at_ = "2026-12-12T20:00"
-assert near(Q_.lost(1, at_, {11: 1, 12: 1}), 45) and near(Q_.lost(1, at_, {12: 1}), 15) and near(Q_.lost(1, at_, {}), -15) and Q_.lost(2, at_, {}) is None
+assert near(Q_.lost(1, at_, {11: 1, 12: 1}), 22.5) and near(Q_.lost(1, at_, {12: 1}), 7.5) and near(Q_.lost(1, at_, {}), -7.5) and Q_.lost(2, at_, {}) is None
 assert track.adjust(2, (100, 90), .2, 10, 0) == (98, 90) and track.adjust(1, (1.5, 1.2), .1, 2, 0)[0] < 1.5 < 1.5 + track.adjust(1, (1.5, 1.2), .1, 2, 0)[1] - 1.2
 # στοιχήματα παικτών
 sel = lambda n, p, **x: {"price": p, "status": 1, "metadata": {"name": n, "specifiers": x}}

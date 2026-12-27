@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 import model
 
 KEEP = (1, 3, 12, 33, 34, 35, 60)      # αγορές που καταγράφονται, η πιο ισορροπημένη γραμμή από κάθε μία
-GAP = .05                              # από εδώ και πάνω λέμε ότι διαφωνούμε με την αγορά
+GAP = .1                               # από εδώ και πάνω λέμε ότι διαφωνούμε με την αγορά
 best = lambda o: max([b[1] for b in o.get("books", [])] or [o["odd"]])
 
 def level(ln):
@@ -89,7 +89,7 @@ def check(db, sport, weeks=4):
     P = [(p, hit(g, len(p))) for g, e in walk(sport, gs, weeks) for p in [probs(sport, e)]] if gs else []
     if len(P) < 100: return None
     f = [sum(i == k for _, i in P) / len(P) for k in range(len(P[0][0]))]      # αφετηρία: πόσο συχνά βγαίνει το καθένα
-    return {"n": len(P), "loss": round(loss(P), 4), "naive": round(loss([(f, i) for _, i in P]), 4), "bins": bins([(x, int(i == k)) for p, i in P for k, x in enumerate(p)])}
+    return {"n": len(P), "loss": round(loss(P), 4), "naive": round(loss([(f, i) for _, i in P]), 4), "bins": bins([(x, int(i == k)) for p, i in P for k, x in enumerate(p) if sport == 1 or x >= .5])}      # με δύο αποτελέσματα το ένα είναι καθρέφτης του άλλου
 
 # ---------- απουσίες ----------
 class Squads:
@@ -109,7 +109,8 @@ class Squads:
         for g in past:
             for p, (st, mins, v) in g.items():
                 if mins > 0: V.setdefault(p, []).append(v)
-        V = {p: sum(v) / len(v) for p, v in V.items() if len(v) >= 3}
+        star = lambda x: max(0, x - 25) if self.sport == 2 else x      # μπάσκετ: τους πόντους ενός μέτριου παίκτη τους βάζει ο αναπληρωτής, μετράει μόνο ό,τι προσφέρουν οι σταρ από πάνω
+        V = {p: star(sum(v) / len(v)) for p, v in V.items() if len(v) >= 3}
         usual = sum(V[p] for g in past for p, (st, mins, _) in g.items() if st in (3, 5) and not mins and p in V) / len(past)
         return sum(w * V.get(p, 0) for p, w in out.items()) - usual
     def of(self, team, at):
