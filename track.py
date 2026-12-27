@@ -84,7 +84,8 @@ def probs(sport, e): return [model.own_prob(sport, {"type": KIND[sport]}, {"num"
 def hit(g, n): return 0 if g[5] > g[8] else n - 1 if g[5] < g[8] else 1
 def loss(P): return sum(-math.log(max(p[i], 1e-6)) for p, i in P) / len(P)
 
-def check(db, sport, weeks=4):
+def check(db, sport, weeks=None):
+    weeks = weeks or (14 if sport == 3 else 4)      # το τένις σταματά τον Δεκέμβριο
     gs = db.execute(GAMES, (sport,)).fetchall()
     P = [(p, hit(g, len(p))) for g, e in walk(sport, gs, weeks) for p in [probs(sport, e)]] if gs else []
     if len(P) < 100: return None

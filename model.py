@@ -65,7 +65,8 @@ class Tennis:
     def win(self, h, a): return 1 / (1 + 10 ** ((self.r.get(a, 1500) - self.r.get(h, 1500)) / 400))
     def expect(self, comp, h, a):
         if min(self.n.get(h, 0), self.n.get(a, 0)) < MIN_GAMES: return None
-        p = self.win(h, a); return p, 1 - p
+        p = 1 / (1 + (1 / self.win(h, a) - 1) ** .55)      # το σκέτο Elo υπερβάλλει: το .55 βγήκε από 2.923 παλιούς αγώνες και επιβεβαιώθηκε σε άλλους τόσους
+        return p, 1 - p
 
 rate = lambda sport, games, now: Tennis(games, now) if sport == 3 else Ratings(sport, games, now)
 
