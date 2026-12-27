@@ -130,7 +130,7 @@ def detail(db, g, now, tables):
     cols = {s: {x["name"]: x["value"] for x in st if x["competitorId"] == t} for s, t in (("h", h["id"]), ("a", a["id"]))}
     table, dest = tables[g["competitionId"]]
     return {"id": gid, "sport": sp, "at": g["startTime"][:16], "comp": g["competitionId"], "compName": game.get("competitionDisplayName") or g["competitionDisplayName"], "venue": (game.get("venue") or {}).get("name"),
-            "home": {"id": h["id"], "name": h["name"]}, "away": {"id": a["id"], "name": a["name"]}, "lines": ls, "missing": miss, "leaders": leaders(game), "table": table, "dest": dest,
+            "home": {"id": h["id"], "name": h["name"], "colors": colors(h)}, "away": {"id": a["id"], "name": a["name"], "colors": colors(a)}, "lines": ls, "missing": miss, "leaders": leaders(game), "table": table, "dest": dest,
             "h2h": [r[:1] + r[2:] for r in map(row, h2h.get("h2hGames") or []) if r],
             "stats": [[k, v, cols["a"][k]] for k, v in cols["h"].items() if k in cols["a"]], "book": "365Scores", "updated": now}
 
@@ -143,6 +143,8 @@ def players(db, comp, now):
 def dump(path, x):
     with open(path + ".tmp", "w", encoding="utf8") as f: json.dump(x, f, ensure_ascii=False, separators=(",", ":"))
     os.replace(path + ".tmp", path)
+
+def colors(t): return [t.get("color"), t.get("awayColor")]
 
 def day_games(d, **q): return get("games/allscores/", startDate=d.strftime("%d/%m/%Y"), endDate=d.strftime("%d/%m/%Y"), **q)
 
@@ -159,7 +161,7 @@ def main(out):
             h, a = g["homeCompetitor"], g["awayCompetitor"]
             od = g.get("odds") or {}
             index.append({"id": g["id"], "sport": g["sportId"], "sn": sports.get(g["sportId"], ""), "at": g["startTime"][:16], "comp": g["competitionDisplayName"], "rank": comps[g["competitionId"]].get("popularityRank", 0), "gr": comps[g["competitionId"]].get("countryId") == 13,
-                          "h": h["name"], "a": a["name"], "hs": h.get("score"), "as": a.get("score"), "st": g.get("statusGroup"), "odds": [o["rate"]["decimal"] for o in od.get("options", []) if o.get("rate")]})
+                          "h": h["name"], "a": a["name"], "hc": colors(h), "ac": colors(a), "hs": h.get("score"), "as": a.get("score"), "st": g.get("statusGroup"), "odds": [o["rate"]["decimal"] for o in od.get("options", []) if o.get("rate")]})
             if g["sportId"] in (1, 2) and g.get("statusGroup") == 2 and od: todo.append(g)
         save(db, j["games"])
     def prio(g):
