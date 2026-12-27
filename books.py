@@ -128,7 +128,7 @@ def update(db, games, now, errors):
             try:
                 raw = fetch(book, sport); events = list(globals()[book](raw, sport))
                 if sport == 2 and book != "superbet": print("  ονόματα αγορών", book, names_seen(raw))
-                if sport == 2 and book == "stoiximan": print("  δείγμα", json.dumps([[m["type"], m["name"], [[s.get("name"), s.get("handicap"), s.get("price")] for s in m["selections"][:2]]] for b in raw["data"]["blocks"][:1] for e in b["events"][:1] for m in e["markets"]]))
+                if sport == 2 and book == "stoiximan": print("  δείγμα", next((json.dumps(m)[:1500] for b in raw["data"]["blocks"] for e in b["events"] for m in e.get("markets", [])), "χωρίς αγορές"), "|", json.dumps(next(e for b in raw["data"]["blocks"] for e in b["events"]))[:1500])
             except Exception as e: errors.append(f"{BOOKS[book]} {SPORT[sport]}: {type(e).__name__} {str(e)[:80]}"); continue
             hit, ok, found = 0, True, set()
             for names, at, radar, odds in events:

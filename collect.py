@@ -136,7 +136,8 @@ def detail(db, g, now, tables):
 
 def players(db, comp, now):
     st = get("stats/", competitions=comp).get("stats")
-    for t in ((st.get("athletesStats") or {}).get("tables") or []) if isinstance(st, dict) else []:      # κάποιες διοργανώσεις δεν έχουν στατιστικά παικτών
+    ath = st.get("athletesStats") if isinstance(st, dict) else None
+    for t in (ath.get("tables") or []) if isinstance(ath, dict) else []:      # κάποιες διοργανώσεις δεν έχουν στατιστικά παικτών
         db.executemany("insert or replace into players values(?,?,?,?,?,?,?)", [(comp, r["entity"]["id"], r["entity"]["competitorId"], r["entity"]["name"], t["name"], r["stats"][0]["value"], now) for r in t["rows"] if r.get("stats")])
 
 def dump(path, x):
