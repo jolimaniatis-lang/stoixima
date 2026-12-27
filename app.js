@@ -69,7 +69,7 @@ const compList = gs => { const c = {}; gs.forEach(g => { (c[g.ci] ??= { g, n: 0 
 /* ---------- αρχική ---------- */
 function home() {
   const days = [...new Set(ix.games.map(g => g.at.slice(0, 10)))].sort(), today = nowAth().slice(0, 10);
-  if (!days.includes(day)) day = days.find(d => d >= today) || days.at(-1);
+  if (!days.includes(day)) day = days.find(d => ix.games.some(g => g.deep && g.at.startsWith(d) && !over(g))) || days.find(d => d >= today) || days.at(-1);
   const sports = [[0, "Δημοφιλή"], ...[...new Map(ix.games.map(g => [g.sport, g.sn]))].sort((a, b) => a[0] - b[0])];
   if (!sports.some(s => s[0] === st.sport)) st.sport = 0;
   const on = ix.games.filter(g => g.at.startsWith(day)), up = on.filter(g => !over(g)), deep = up.filter(g => g.deep).sort(byWorth);
