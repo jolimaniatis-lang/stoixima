@@ -1,70 +1,43 @@
-import sqlite3,json,collections,books,collect,random
+import json,collections,collect,traceback,time
 from datetime import datetime,timedelta
-g=collect.get
+g=collect.get; today=datetime.now(collect.ATH).date(); T0=time.time()
 def sh(x,d=0):
-    if isinstance(x,dict): return {k:sh(v,d+1) if d<3 else type(v).__name__ for k,v in list(x.items())[:40]}
+    if isinstance(x,dict): return {k:sh(v,d+1) if d<3 else type(v).__name__ for k,v in list(x.items())[:45]}
     if isinstance(x,list): return [len(x)]+[sh(v,d+1) for v in x[:1]]
     return str(x)[:40]
-today=datetime.now(collect.ATH).date()
-import traceback
+P=lambda t,x,n=2500: print(t,json.dumps(x,ensure_ascii=False)[:n])
 try:
-    # 2. τένις
-    tn=[]
-    for i in range(3):
-        j=collect.day_games(today+timedelta(i),sports=3,showOdds='true'); cs={c['id']:c['name'] for c in j['competitions']}
-        print('TEN',i,len(j['games']),collections.Counter((cs.get(x['competitionId']),bool(x.get('odds'))) for x in j['games']).most_common(15)); tn+=j['games']
-    for back in (15,45,60,110,200):
-        j=collect.day_games(today-timedelta(back),sports=3)
-        if 'games' not in j: print('TENB κενό',back,list(j)); continue
-        f=[x for x in j['games'] if x.get('statusGroup')==4]
-        cs={c['id']:(c['name'],c.get('popularityRank')) for c in j['competitions']}
-        print('TENB',back,len(f),collections.Counter(cs.get(x['competitionId']) for x in f).most_common(6)); 
-        if f: print(json.dumps(sh(f[0]),ensure_ascii=False)[:2500])
-    tn=[x for x in tn if x.get('odds')][:3]
-    for x in tn:
-        print('LINES',x['id'],x['homeCompetitor']['name'],x['awayCompetitor']['name'],[(l['type'],l['name'],l['opt'],[(o['num'],o['name'],o.get('lead')) for o in l['options']]) for l in collect.lines(g('bets/lines/',games=x['id']).get('lines') or [])])
-    if tn:
-        x=tn[0]; print('ODDS παλιό',0); h=g('games/h2h/',gameId=x['id'])['game']; print('H2H',{s:len(h[s].get('recentGames') or []) for s in ('homeCompetitor','awayCompetitor')},len(h.get('h2hGames') or []))
-        q=g('game/',gameId=x['id'])['game']; print('GAME',json.dumps(sh(q),ensure_ascii=False)[:3000])
-        print('PRE',json.dumps(sh(g('stats/preGame/',game=x['id'])),ensure_ascii=False)[:1200])
-
+    j=collect.day_games(today-timedelta(2),sports=2); x=[x for x in j['games'] if x['competitionId']==103][0]
+    q=g('game/',gameId=x['id'])['game']; mem=q['homeCompetitor']['lineups']['members']
+    P('BOXP',next(p for p in mem if p.get('status')==1)); P('BOXM',q['members'][:2],600); P('MISS',[p for p in mem if p.get('status')==3][:1])
 except Exception: traceback.print_exc()
+ten=[]
 try:
-    # 3. αγορές παικτών: μόνο δομή, χωρίς τιμές
-    for sp in (2,1):
-        d=books.fetch('superbet',sp); c=collections.Counter(); ex={}
-        for e in d:
-            for m in e.get('markets',[]):
-                k=(m['id'],m.get('name')); c[k]+=1
-                if k not in ex and m.get('odds'): s=m['odds'][0]; ex[k]=({a:b for a,b in s.items() if a not in('price','metadata')},s['metadata'],len(m['odds']))
-        print('SB',sp,len(d),'keys',list(d[0]),list(d[0]['fixture']),list(d[0]['markets'][0]))
-        for k,n in c.most_common(400):
-            t=str(k)+json.dumps(ex.get(k),ensure_ascii=False)
-            print('MK',n,k); 
-            if any(w in t.lower() for w in ('player','scor','παίκτ','σκόρ','point','rebound','assist')): print('   EX',str(ex.get(k))[:600])
-
+    for back in range(12,372,1):
+        if time.time()-T0>420: print('όριο τένις',back); break
+        try: j=collect.day_games(today-timedelta(back),sports=3)
+        except Exception as e: print('T',back,e); continue
+        gs=j.get('games') or []; cs={c['id']:c for c in j.get('competitions') or []}
+        for x in gs:
+            h,a=x.get('homeCompetitor'),x.get('awayCompetitor')
+            if not h or not a or x.get('statusGroup')!=4: continue
+            c=cs.get(x['competitionId'],{}); ten.append([x['id'],x['startTime'][:16],x['competitionId'],c.get('name'),h.get('id'),h.get('name'),h.get('score'),a.get('id'),a.get('name'),a.get('score'),x.get('statusText'),x.get('winner'),h.get('isWinner')])
+        if back in (45,): P('TG',sh(gs[0]) if gs else 0)
+    print('TN',len(ten),len({t[4] for t in ten}),collections.Counter(t[10] for t in ten).most_common(12),collections.Counter(t[3] for t in ten).most_common(25))
 except Exception: traceback.print_exc()
-try:
-    # 4. στατιστικά παικτών: ονόματα κατηγοριών
-    for comp in (103,569,7):
-        st=g('stats/',competitions=comp)['stats']; print('PS',comp,[(t['name'],len(t['rows'])) for t in st['athletesStats']['tables']])
-
-
-except Exception: traceback.print_exc()
-try:
-    print('--- συλλογή απουσιών'); out=[]
-    import time; t0=time.time()
-    for back in range(1,75):
-        for sp,comps in ((2,(103,569)),(1,(7,11,17,25,35))):
-            if time.time()-t0>1300: break
-            try: gs=collect.day_games(today-timedelta(back),sports=sp).get('games',[])
-            except Exception: continue
-            for x in gs:
-                if x.get('statusGroup')!=4 or x['competitionId'] not in comps: continue
-                try: q=g('game/',gameId=x['id'])['game']
-                except Exception: continue
-                names={p['id']:p.get('name') for p in q.get('members',[])}
-                out.append([x['id'],sp]+[[[p['id'],p.get('status'),"; ".join(z['text'] for z in p.get('seasonStats',[]))] for p in (q[k].get('lineups') or {}).get('members',[]) if p.get('status') in (1,2,3,5)] for k in ('homeCompetitor','awayCompetitor')])
-    json.dump(out,open('abs.json','w'),ensure_ascii=False); print('ABSN',len(out),collections.Counter(x[1] for x in out))
-
-except Exception: traceback.print_exc()
+json.dump(ten,open('ten.json','w'),ensure_ascii=False)
+out=[]; bad=0
+for back in range(1,80):
+    if time.time()-T0>1560: print('όριο',back); break
+    for sp,comps in ((2,(103,569)),(1,(7,11,17,25,35))):
+        try: gs=collect.day_games(today-timedelta(back),sports=sp).get('games') or []
+        except Exception: continue
+        for x in gs:
+            if x.get('statusGroup')!=4 or x['competitionId'] not in comps: continue
+            try:
+                q=g('game/',gameId=x['id'])['game']; r=[x['id'],sp]
+                for k in ('homeCompetitor','awayCompetitor'):
+                    r.append([[p.get('id'),p.get('status'),"; ".join(z.get('text','') for z in p.get('seasonStats') or []),[(s.get('type'),s.get('value')) for s in p.get('stats') or []] if sp==2 else []] for p in (q[k].get('lineups') or {}).get('members',[]) if p.get('status') in (1,2,3,5)])
+                out.append(r)
+            except Exception as e: bad+=1
+json.dump(out,open('abs.json','w'),ensure_ascii=False); print('ABSN',len(out),'bad',bad,collections.Counter(x[1] for x in out))
