@@ -53,7 +53,7 @@ jobs:
           git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
       - name: Σελίδα
         run: |
-          mkdir site && cp -r index.html app.js sw.js manifest.webmanifest icons fonts data site/
+          mkdir site && cp -r index.html app.js sw.js manifest.webmanifest icons fonts flags data site/
           rm -f site/data/base.sqlite
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }

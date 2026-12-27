@@ -10,6 +10,8 @@ ATH, BASE = ZoneInfo("Europe/Athens"), "https://webws.365scores.com/web/"
 DEEP, BACK_DAYS, HISTORY = int(os.environ.get("DEEP", 100)), int(os.environ.get("BACK_DAYS", 30)), 365
 # διοργανώσεις με προτεραιότητα στην ανάλυση (μετά τις ελληνικές)· από τις υπόλοιπες έως 4 αγώνες η καθεμία
 TOP = [572, 573, 7685, 7, 11, 17, 25, 35, 569, 103, 14, 19, 27, 38]
+# διοργανώσεις που η πηγή μεταφράζει λάθος ή ασυνήθιστα
+COMP = {569: "Ευρωλίγκα", 11: "Λα Λίγκα", 9: "Λιγκ Καπ"}
 NAMES = {3: "Σύνολο γκολ", 7: "Ποιος σκοράρει πρώτος", 12: "Σκοράρουν και οι δύο", 14: "Διπλή ευκαιρία", 9: "Σύνολο γκολ, πρώτο ημίχρονο", 5: "Αποτέλεσμα πρώτου ημιχρόνου", 1: "Τελικό αποτέλεσμα", 11: "Ασιατικό χάντικαπ",
          15: "Νικητής χωρίς ισοπαλία", 137: "Κόρνερ", 126: "Ακριβές σκορ", 127: "Ακριβές σκορ ημιχρόνου", 144: "Ο γηπεδούχος δεν δέχεται γκολ", 145: "Ο φιλοξενούμενος δεν δέχεται γκολ", 143: "Πέναλτι στον αγώνα",
          141: "Κάρτες", 142: "Κόκκινη κάρτα", 139: "Σουτ στην εστία", 140: "Οφσάιντ", 33: "Νικητής", 34: "Σύνολο πόντων", 35: "Χάντικαπ πόντων"}
@@ -129,7 +131,7 @@ def detail(db, g, now, tables):
     h, a = g["homeCompetitor"], g["awayCompetitor"]
     cols = {s: {x["name"]: x["value"] for x in st if x["competitorId"] == t} for s, t in (("h", h["id"]), ("a", a["id"]))}
     table, dest = tables[g["competitionId"]]
-    return {"id": gid, "sport": sp, "at": g["startTime"][:16], "comp": g["competitionId"], "compName": game.get("competitionDisplayName") or g["competitionDisplayName"], "venue": (game.get("venue") or {}).get("name"),
+    return {"id": gid, "sport": sp, "at": g["startTime"][:16], "comp": g["competitionId"], "compName": ", ".join((game.get("competitionDisplayName") or g["competitionDisplayName"]).split(", ")[:-1] + [COMP[g["competitionId"]]]) if g["competitionId"] in COMP else game.get("competitionDisplayName") or g["competitionDisplayName"], "venue": (game.get("venue") or {}).get("name"),
             "home": {"id": h["id"], "name": h["name"], "colors": colors(h)}, "away": {"id": a["id"], "name": a["name"], "colors": colors(a)}, "lines": ls, "missing": miss, "leaders": leaders(game), "table": table, "dest": dest,
             "h2h": [r[:1] + r[2:] for r in map(row, h2h.get("h2hGames") or []) if r],
             "stats": [[k, v, cols["a"][k]] for k, v in cols["h"].items() if k in cols["a"]], "book": "365Scores", "updated": now}
@@ -171,7 +173,7 @@ def main(out):
             h, a = g["homeCompetitor"], g["awayCompetitor"]
             od, c = g.get("odds") or {}, comps[g["competitionId"]]
             land = lands.get(c.get("countryId")) or {}
-            index.append({"id": g["id"], "sport": g["sportId"], "sn": sports.get(g["sportId"], ""), "at": g["startTime"][:16], "comp": c.get("name") or g["competitionDisplayName"], "ci": c["id"], "cn": land.get("name", ""), "cs": land.get("nameForURL", ""), "tp": -1 if c.get("countryId") == 13 else TOP.index(c["id"]) if c["id"] in TOP else 99, "rank": comps[g["competitionId"]].get("popularityRank", 0), "gr": comps[g["competitionId"]].get("countryId") == 13,
+            index.append({"id": g["id"], "sport": g["sportId"], "sn": sports.get(g["sportId"], ""), "at": g["startTime"][:16], "comp": COMP.get(c["id"]) or c.get("name") or g["competitionDisplayName"], "ci": c["id"], "cn": land.get("name", ""), "cs": land.get("nameForURL", ""), "tp": -1 if c.get("countryId") == 13 else TOP.index(c["id"]) if c["id"] in TOP else 99, "rank": comps[g["competitionId"]].get("popularityRank", 0), "gr": comps[g["competitionId"]].get("countryId") == 13,
                           "h": h["name"], "a": a["name"], "hc": colors(h), "ac": colors(a), "hs": h.get("score"), "as": a.get("score"), "st": g.get("statusGroup"), "odds": [o["rate"]["decimal"] for o in od.get("options", []) if o.get("rate")]})
             if g["sportId"] in (1, 2) and g.get("statusGroup") == 2 and od: todo.append(g)
         save(db, j["games"])
