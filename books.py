@@ -36,16 +36,12 @@ def two_way(name):
     if re.search(r"total|over|under", name, re.I): return 34
     if re.search(r"winner|win the match|result|money", name, re.I): return 33
 
-def names_seen(data):
-    """Ονόματα αγορών μπάσκετ στο αρχείο, για να φαίνεται στο ημερολόγιο αν άλλαξε κάτι."""
-    return Counter(re.findall(r'"(?:betTypeSysname|type|name)": "([^"]{3,60})", "(?:marketCaption|useInstanceCaption|typeId)"', json.dumps(data))).most_common(25)
-
 def stoiximan(data, sport):
     T = {"MRES": 1, "HCTG": 3, "BTSC": 12, "DBLC": 14, "OUH1": 9, "DNOB": 15}
     B = {"H2HT": 33, "FHOT": 35, "FTPO": 34}      # μπάσκετ, με παράταση
     for e in (e for b in data["data"].get("blocks", []) for e in b.get("events", [])):
         out = {}
-        for m in e.get("markets", []):
+        for m in e.get("markets", []) + [c for x in e.get("sixPackBlocks", []) for c in x.get("columns", [])]:      # το μπάσκετ τις έχει σε στήλες
             t = T.get(m["type"]) if sport == 1 else B.get(m["type"])
             for i, s in enumerate(m.get("selections", [])):
                 n, L = None, ""
@@ -126,9 +122,7 @@ def update(db, games, now, errors):
         for sport in SPORT:
             db.execute("insert into calls values(?,?)", (book, now.isoformat()))
             try:
-                raw = fetch(book, sport); events = list(globals()[book](raw, sport))
-                if sport == 2 and book != "superbet": print("  ονόματα αγορών", book, names_seen(raw))
-                if sport == 2 and book == "stoiximan": print("  δείγμα", next((json.dumps(m)[:1500] for b in raw["data"]["blocks"] for e in b["events"] for m in e.get("markets", [])), "χωρίς αγορές"), "|", json.dumps(next(e for b in raw["data"]["blocks"] for e in b["events"]))[:1500])
+                events = list(globals()[book](fetch(book, sport), sport))
             except Exception as e: errors.append(f"{BOOKS[book]} {SPORT[sport]}: {type(e).__name__} {str(e)[:80]}"); continue
             hit, ok, found = 0, True, set()
             for names, at, radar, odds in events:
