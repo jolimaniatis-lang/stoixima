@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Έλεγχοι
-        run: python3 tests/test_all.py
+        run: python3 tests/test_all.py && node tests/bets.test.js
       - name: Προηγούμενη βάση
         run: |
           if git ls-remote --exit-code --heads origin data >/dev/null; then
@@ -53,7 +53,7 @@ jobs:
           git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
       - name: Σελίδα
         run: |
-          mkdir site && cp -r index.html app.js theme.js sw.js manifest.webmanifest icons fonts flags img data site/
+          mkdir site && cp -r index.html app.js theme.js bets.js bets-core.js ocr sw.js manifest.webmanifest icons fonts flags img data site/
           rm -f site/data/base.sqlite
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
