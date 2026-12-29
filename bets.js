@@ -27,18 +27,21 @@ async function betGames() {
     const h = g.homeCompetitor, a = g.awayCompetitor; if (!h || !a || ![1, 2, 3].includes(g.sportId)) continue;
     const e = by[g.id] ||= { id: g.id, sport: g.sportId, at: g.startTime.slice(0, 16), h: h.name, a: a.name, hc: [h.color, h.awayColor], ac: [a.color, a.awayColor], comp: g.competitionDisplayName || "", names: [], pop: deep.has(g.id) ? .02 : 0 }; e.names.push([h.name, a.name]);
   }
+  // η πηγή δίνει καμιά φορά το ίδιο ελληνικό όνομα σε άλλη ομάδα (Barnsley και Burnley = «Μπέρνλι»): το κρατά όποια του μοιάζει πιο πολύ, η άλλη μένει στα αγγλικά
+  const T = {}; for (const g of Object.values(by)) if (g.names.length > 1) for (const i of [0, 1]) { const [el, en] = g.names.map(n => n[i]); if (el !== en) ((T[g.sport + el] ||= {})[en] ||= []).push([g, i ? "a" : "h"]); }
+  for (const [k, t] of Object.entries(T)) { const E = Object.keys(t); if (E.length < 2) continue; const best = E.map(e => [Bets.same(k.slice(1), e), e]).sort((a, b) => b[0] - a[0])[0][1]; for (const e of E) if (e !== best && Bets.same(best, e) < .75) for (const [g, f] of t[e]) g[f] = e; }
   bt.Gt = Date.now(); return bt.G = Bets.prep(Object.values(by));
 }
 let ocrLib = null;
 async function ocr(files) {
   ocrLib ||= new Promise((ok, no) => { const s = document.createElement("script"); s.src = "ocr/tesseract.min.js"; s.onload = ok; s.onerror = () => { ocrLib = null; no("net"); }; document.head.append(s); }); await ocrLib;
-  const O = new URL("ocr", location.href).href, w = await Tesseract.createWorker(["ell", "eng"], 1, { workerPath: O + "/worker.min.js", corePath: O, langPath: O, workerBlobURL: false }); let out = "";
+  const O = new URL("ocr", location.href).href, w = await Tesseract.createWorker(["ell", "eng"], 1, { workerPath: O + "/worker.min.js", corePath: O, langPath: O, workerBlobURL: false }); const out = [];
   try {
     await w.setParameters({ tessedit_pageseg_mode: "3", preserve_interword_spaces: "1" });
     for (const [i, f] of files.entries()) {
       busy(files.length > 1 ? `Διαβάζω την εικόνα ${i + 1} από ${files.length}` : "Διαβάζω το στιγμιότυπο");
       const im = await createImageBitmap(f), k = im.width < 900 ? 1290 / im.width : Math.min(1, 1600 / im.width), c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); im.close?.();
-      out += (await w.recognize(c)).data.text + "\n"; c.width = c.height = 0;
+      out.push((await w.recognize(c)).data.text); c.width = c.height = 0;
     }
   } finally { w.terminate(); }
   return out;
@@ -48,7 +51,7 @@ async function readBet(src) {      // αρχεία εικόνας ή κείμε�
   bt.err = ""; busy(typeof src === "string" ? "Ψάχνω τους αγώνες" : "Ετοιμάζω την ανάγνωση. Την πρώτη φορά κατεβαίνουν περίπου 8 MB.");
   try {
     const games = betGames(); games.catch(() => { }); const text = typeof src === "string" ? src : await ocr(src); busy("Ψάχνω τους αγώνες");
-    const legs = Bets.read(text, await games); if (legs.length) { bt.draft = legs; bt.edit = -1; bt.text = null; } else { bt.err = "Δεν αναγνώρισα αγώνα σε αυτό που έβαλες. Διόρθωσε το κείμενο ή πρόσθεσε τις επιλογές με το χέρι."; bt.text = text.trim(); }
+    const legs = Bets.read(text, await games); if (legs.length) { bt.draft = legs; bt.edit = -1; bt.text = null; } else { bt.err = "Δεν αναγνώρισα αγώνα σε αυτό που έβαλες. Διόρθωσε το κείμενο ή πρόσθεσε τις επιλογές με το χέρι."; bt.text = [].concat(text).join("\n").trim(); }
   } catch (e) { bt.err = e === "net" ? "Δεν υπάρχει σύνδεση με την πηγή των αγώνων. Δοκίμασε ξανά." : "Δεν μπόρεσα να διαβάσω την εικόνα. Δοκίμασε άλλο στιγμιότυπο ή επικόλλησε το κείμενο."; }
   bt.busy = ""; if (here() === "b") { drawBets(); scrollTo(0, 0); }
 }

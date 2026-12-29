@@ -3,7 +3,7 @@
 const Bets = (() => {
   const plain = s => String(s).replace(/µ/g, "μ").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ς/g, "σ");
   /* ---------- ονόματα: ελληνικά και λατινικά στην ίδια απλή προφορά ---------- */
-  const D2 = [["ου", "u"], ["μπ", "b"], ["ντ", "d"], ["γκ", "g"], ["γγ", "g"], ["αι", "e"], ["ει", "i"], ["οι", "i"], ["τσ", "s"], ["τζ", "s"], ["ts", "s"], ["ph", "f"], ["tch", "s"], ["sch", "s"], ["ch", "s"], ["sh", "s"], ["ck", "k"], ["qu", "k"], ["gh", "g"], ["oo", "u"], ["ee", "i"], ["ea", "i"], ["ou", "u"], ["ai", "e"], ["mp", "b"], ["nt", "d"], ["ei", "i"], ["dj", "s"]];
+  const D2 = [["ου", "u"], ["μπ", "b"], ["ντ", "d"], ["γκ", "g"], ["γγ", "g"], ["αι", "e"], ["ει", "i"], ["οι", "i"], ["τσ", "s"], ["τζ", "s"], ["ts", "s"], ["ph", "f"], ["tch", "s"], ["sch", "s"], ["ch", "s"], ["sh", "s"], ["ck", "k"], ["qu", "k"], ["gh", "g"], ["oo", "u"], ["ee", "i"], ["ea", "i"], ["ou", "u"], ["ai", "e"], ["mp", "b"], ["nt", "d"], ["ey", "i"], ["ei", "i"], ["dj", "s"]];
   const D1 = Object.fromEntries([..."αaβvγgδdεeζzηiθtιiκkλlμmνnοoπpρrσsτtυiφfχhωocsjsqkwuyi"].reduce((a, c, i, S) => (i % 2 ? a : [...a, [c, S[i + 1]]]), []));
   const fold = s => { s = plain(s); for (const [a, b] of D2) s = s.split(a).join(b); s = s.replace(/c(?=[^eiy]|$)/g, "k").replace(/th/g, "t").replace(/[ξx]/g, "ks").replace(/ψ/g, "ps"); return [...s].map(c => D1[c] || c).join("").replace(/([a-z])\1+/g, "$1"); };
   const SKIP = new Set(["fk", "sk", "bk", "ak", "fs", "ks", "kf", "klub", "de", "la", "tis", "if", "b"]);
@@ -56,7 +56,7 @@ const Bets = (() => {
     const rest = () => s.replace(/[+-]?\d+(\.\d+)?\+?/g, " ").replace(KNOWN, " ").replace(/[^\p{L}' ]/gu, " ").replace(/(?<!\p{L})\p{L}(?!\p{L})/gu, " ").replace(/\s+/g, " ").trim();
     // το όνομα όπως γράφτηκε, με κεφαλαία και τόνους
     const nameOf = r => { const R = new Set(r.split(" ")); return text.split(/[\s,()\-–+:]+/).filter(w => R.has(plain(w).replace(/[^\p{L}']/gu, ""))).join(" "); };
-    const out = [], ou = /(over|πανω|\bανω|under|κατω|(?<![\p{L}])[ou])\s*(?:απο)?\s*(\d+(?:\.\d+)?)(?!\d)/u.exec(s), plus = /(\d+)\s*\+/.exec(s);
+    const out = [], ou = /(over|πανω|\bανω|under|κατω|(?<![\p{L}])[ou])\s*(?:απο)?\s*(\d+(?:\.\d+)?)(?!\d)/u.exec(s), plus = /(?<![\d.,])(\d{1,2})\s?\+(?!\s*\p{L})/u.exec(s);
     if (/πρωτοσ (σκορερ|που)|τελευταιοσ σκορερ|first goalscorer|ακριβεσ σκορ|correct score|χωρισ να δεχ|κρατησει|κρατα το μηδεν|to nil|clean sheet|πεναλτι|αποβολη|(αποτελεσμα|νικ).*(&| και ).*(over|under|πανω|κατω|σκορ)|ημιχρονο ?\/ ?τελικο|διαφορα/.test(s)) return [{ ...base, k: "x" }];
     const btts = /και οι (2|δυο)( ομαδ\S*)?|\bg\s*\/\s*g\b|\bgg\b|goal\s*\/\s*goal|γκολ\s*\/\s*γκολ|αμφοτερ|both teams/.test(s) && !/καρτ|κορνερ/.test(s);
     if (btts) { out.push({ ...base, k: "btts", yes: !/\b(no|ng)\b|(?<!\p{L})οχι(?!\p{L})/u.test(s) }); if (!ou) return out; }
@@ -68,6 +68,7 @@ const Bets = (() => {
       else { stat = [["pts", /ποντ|points?/], ["reb", /ριμπ|rebound/], ["ast", /ασιστ|assist/]].filter(x => x[1].test(s)).map(x => x[0]); if (/γκολ|goals?/.test(s)) stat = ["goals"]; }
       const named = stat.length > 0; if (!named) stat = [sp === 2 ? "pts" : "goals"]; if (sp === 3 || /γκειμ|games?\b/.test(s)) return [{ ...base, k: "x" }];
       const each = /καθε ομαδα/.test(s), r = each ? "" : btts ? "" : rest().replace(/^(αγωνα|αγωνασ|match)$/, ""), sd = side(r), L = { ...base, k: "ou", stat, dir, line, who: each ? "e" : sd || 0, sure: named || !!sd };
+      if (line > (stat[0] === "goals" ? 12 : stat[0] === "pts" ? 400 : 99)) return out;
       if (!sd && r.length > 2 && named && !each) { L.who = "p"; L.player = nameOf(r); }
       return [...out, L];
     }
@@ -87,8 +88,15 @@ const Bets = (() => {
     return [];
   }
   const JUNK = /συνολικη αποδοση|ποσο|πονταρισμα|πιθαν|κερδη|cash ?out|στοιχημα id|αριθμοσ|κωδικοσ|παιξεισ|καταθεση|αρχικη|casino|κουπονι|supersocial|followers|αντιγραφ|αξια|bonus|προβολη|περισσοτερ/;
-  function read(text, G) {
-    const L = text.split("\n").map(clean).filter(x => /[\p{L}\d]/u.test(x)).reduce((o, x) => (o.length && /^(\p{Ll}{3,}|\+\s*\p{L})/u.test(x) ? o[o.length - 1] = o.at(-1).replace(/\s*@?\s*$/, "") + " " + x : o.push(x), o), []), M = games(L, G), used = new Set(M.flatMap(m => [...Array(m.n).keys()].map(k => m.i + k)));
+  // κουμπιά των εφαρμογών που πέφτουν στην ίδια γραμμή, και το σκέτο «1» που η ανάγνωση το βλέπει σαν γράμμα
+  const tidy = s => s.replace(/\+?\s*(Προσθήκη|Προσθηκη|Add)\s*$/i, "").replace(/^\s*[ΊΙἸἼIÍlι|!\]ί1](\s{2,}.*)?$/u, "1$1").replace(/^\s*[ΧXΧхx×](\s{2,}.*)?$/u, "X$1");
+  // κάθε εικόνα διαβάζεται μόνη της, ώστε κομμένη κάρτα της μιας να μην κολλήσει σε αγώνα της άλλης
+  function read(texts, G) {
+    const all = [].concat(texts).flatMap(t => readOne(t, G)), key = ({ g, l: { raw, ...x } }) => JSON.stringify([g.id, x]), seen = new Set();
+    return all.filter(x => (!x.l.ask || !all.some(y => y.g.id === x.g.id && !y.l.ask)) && !seen.has(key(x)) && seen.add(key(x)));
+  }
+  function readOne(text, G) {
+    const L = text.split("\n").map(x => clean(tidy(x))).filter(x => /[\p{L}\d]/u.test(x)).reduce((o, x) => (o.length && /^(\p{Ll}{3,}|\+\s*(?:ριμπ|ασ[ιί]στ|π[οό]ντ|rebound|assist|point|Ριμπ|Ασίστ|Πόντ|Rebound|Assist|Point))/u.test(x) ? o[o.length - 1] = o.at(-1).replace(/\s*@?\s*$/, "") + " " + x : o.push(x), o), []), M = games(L, G), used = new Set(M.flatMap(m => [...Array(m.n).keys()].map(k => m.i + k)));
     const ok = i => L[i] !== undefined && !used.has(i) && !JUNK.test(plain(L[i])) && !(TIME.test(L[i]) && !/over|under|πάνω|κάτω/i.test(L[i]));
     const span = (a, b, g) => {      // επιλογές μέσα σε ένα κομμάτι: πρώτα γραμμή μόνη της, μετά μαζί με τις επόμενες
       const out = [];
@@ -101,9 +109,10 @@ const Bets = (() => {
     };
     const res = [], put = (g, ls) => { for (const l of ls) { const { sure, ...x } = l; const k = JSON.stringify([g?.id, x.k, x.stat, x.dir, x.line, x.side, x.who, x.player, x.yes, x.part]); if (!res.some(y => y.key === k)) res.push({ key: k, g, l: x }); } };
     if (!M.length) return [];
-    const before = span(0, M[0].i, M[0].g).length > 0 && !span(M.at(-1).i + M.at(-1).n, L.length, M.at(-1).g).length;      // η επιλογή γράφεται πάνω από τον αγώνα (Stoiximan, Novibet) ή κάτω (Superbet)
+    const above = M.filter(m => TIME.test(L[m.i - 1] || "")).length > M.length / 2;      // ώρα πάνω από τις ομάδες: κάρτα της Superbet, οι επιλογές είναι πάντα από κάτω
+    const before = !above && span(0, M[0].i, M[0].g).length > 0 && !span(M.at(-1).i + M.at(-1).n, L.length, M.at(-1).g).length;      // η επιλογή γράφεται πάνω από τον αγώνα (Stoiximan, Novibet) ή κάτω (Superbet)
     M.forEach((m, j) => { const a = before ? (j ? M[j - 1].i + M[j - 1].n : 0) : m.i + m.n, b = before ? m.i : M[j + 1]?.i ?? L.length, ls = span(a, b, m.g); put(m.g, ls.length ? ls : [{ k: "x", raw: "", ask: 1 }]); });
-    return res.filter(x => !x.l.ask || !res.some(y => y.g.id === x.g.id && !y.l.ask)).map(({ g, l }) => ({ g, l }));
+    return res.map(({ g, l }) => ({ g, l }));
   }
 
   /* ---------- πορεία ---------- */
