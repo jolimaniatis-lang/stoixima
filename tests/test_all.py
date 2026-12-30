@@ -163,6 +163,15 @@ P_ = lambda t, k, e, opt=None: model.own_prob(1, {"type": t, "opt": opt}, {"num"
 raw_ = lambda e: sum(p for (i, j), p in model.grid(*e).items() if i + j > 2.5)
 assert P_(3, 2, hi_, "2.5") < raw_(hi_) and P_(3, 2, lo_, "2.5") > raw_(lo_) and P_(3, 2, hi_, "2.5") > P_(3, 2, lo_, "2.5") and near(P_(3, 1, hi_, "2.5") + P_(3, 2, hi_, "2.5"), 1)
 assert P_(3, 2, hi_, "1.5") > P_(3, 2, hi_, "2.5") > P_(3, 2, hi_, "3.5") and P_(12, 1, hi_) > P_(12, 1, lo_) and near(P_(1, 1, hi_), sum(p for (i, j), p in model.grid(*hi_).items() if i > j), .001) and model.goals(hi_)[0] > model.goals(hi_)[1]
+# --- xG
+import xg
+st_ = lambda h, a, *x: [{"id": i, "competitorId": t, "value": v} for i, p in x for t, v in zip((h, a), p)]
+assert xg.parse(st_(1, 2, (76, ("2.29", "1.39")), (3, ("11", "15"))), 1, 2) == (2.29, 1.39, 11, 15, None, None) and xg.parse(None, 1, 2) == (None,) * 6 and xg.parse(st_(1, 2, (76, ("-", "1.1"))), 1, 2)[0] is None
+d = collect.opened(":memory:")
+for i in range(40): d.execute("insert into games values(?,1,?,?,1,'Α',1,2,'Β',0)", (i, f"2026-12-{i % 20 + 1:02d}T20:00", 7 if i < 20 else 99))
+calls_ = []; fake_ = lambda p, games: calls_.append(games) or {"statistics": st_(1, 2, (76, ("1.2", "0.4"))) if games < 20 else []}
+assert xg.collect(d, fake_, [7, 99], "2026-01-01", 100, lambda: False, []) == 28 and calls_[0] == 19      # νεότεροι πρώτα, και στοπ μετά από 8 αγώνες χωρίς xG
+assert xg.collect(d, fake_, [7, 99], "2026-01-01", 100, lambda: False, []) == 0 and d.execute("select count(hx) from xg").fetchone()[0] == 20
 # --- δελτίο ημέρας
 import daily
 def dm_(i, q, own=None, comp="Αγγλία, Πρεμιέρ Λίγκ", at="2026-12-30T20:00"):

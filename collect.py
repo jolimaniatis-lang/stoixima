@@ -4,7 +4,7 @@
 import json, os, sqlite3, sys, time, urllib.parse, urllib.request
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
-import books, daily, model, referee, track
+import books, daily, model, referee, track, xg
 
 ATH, BASE = ZoneInfo("Europe/Athens"), "https://webws.365scores.com/web/"
 DEEP, BACK_DAYS, HISTORY = int(os.environ.get("DEEP", 100)), int(os.environ.get("BACK_DAYS", 30)), 365
@@ -64,6 +64,7 @@ def opened(path):
     create table if not exists logs(game int, player int, team int, name text, st int, mins real, a real, b real, c real, d real, primary key(game, player)) without rowid;
     create index if not exists l_t on logs(team);
     create table if not exists refs(game integer primary key, ref int, name text, y1 int, y2 int, r1 int, r2 int, f1 int, f2 int, pen int);
+    create table if not exists xg(game integer primary key, hx real, ax real, hs real, as_ real, ht real, at_ real);
     create table if not exists daily(day text primary key, at text, data text);
     create table if not exists logged(game integer primary key);
     create table if not exists meta(k text primary key, v text, at text);
@@ -264,6 +265,10 @@ def main(out):
         if late(24): errors.append("όριο χρόνου στους διαιτητές"); break
         try: referee.save(db, gid, get("game/", gameId=gid)["game"])
         except Exception as e: errors.append(f"διαιτητής {gid}: {type(e).__name__} {str(e)[:60]}")
+    # xG: πρώτα οι κορυφαίες, μετά όσες έχουν αγώνες αυτές τις ημέρες
+    soccer = [c for c in TOP if c not in (569, 103, 14, 19, 27, 38)]; soccer += sorted({m["comp"] for m in deep if m["sport"] == 1} - set(soccer)) + sorted(comps - set(soccer) - {m["comp"] for m in deep})
+    got = xg.collect(db, get, soccer, (now - timedelta(HISTORY)).isoformat()[:16], int(os.environ.get("XG", 1500)), lambda: late(30), errors)
+    print("xG: νέοι", got, "σύνολο", db.execute("select count(hx) from xg").fetchone()[0], "διοργανώσεις", db.execute("select count(distinct g.comp) from xg x join games g on g.id=x.game where x.hx is not null").fetchone()[0])
     book = referee.Book(db)
     for m in deep:
         o = m.pop("official", None)
