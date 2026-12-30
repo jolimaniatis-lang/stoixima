@@ -189,7 +189,7 @@ function detail(k) {
   const ul = (t, a, c) => a.length ? `<h4 class="${c}">${t}</h4><ul>${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
   return `<div class="det"><p class="dn0"><b>${esc(optName(o, l, m))}</b></p>${bk.length ? `<div class="bk">${bk.map(b => `<span${b[1] === best ? ' class="win"' : ""}><small>${esc(b[0])}</small><b>${n2(b[1])}${move(b[1], b[2])}</b></span>`).join("")}</div>` : `<p class="lead">Καμία από τις τρεις εταιρείες δεν έχει αυτή τη γραμμή. Η τιμή είναι ενδεικτική.</p>`}
   <div class="est"><span>Αγορά</span><i><u class="m" style="width:${o.market * 100}%"></u></i><b>${pc(o.market)}</b>${o.own == null ? "" : `<span>Εμείς</span><i><u class="w" style="width:${o.own * 100}%"></u></i><b>${pc(o.own)}</b>`}</div>
-  ${ul("Υπέρ", o.pro, "dn") + ul("Κατά", o.con, "up") || `<p class="lead">Δεν υπάρχουν στοιχεία υπέρ ή κατά για αυτή την επιλογή.</p>`}
+  ${ul("Υπέρ", o.pro, "dn") + ul("Κατά", o.con, "up") || (refSays(m, l.type) ? "" : `<p class="lead">Δεν υπάρχουν στοιχεία υπέρ ή κατά για αυτή την επιλογή.</p>`)}
   ${Math.abs(d) >= .04 ? `<p class="lead">Τα σκορ της βάσης τη δείχνουν ${d > 0 ? "πιθανότερη" : "λιγότερο πιθανή"} απ' ό,τι η απόδοση. ${m.adj || m.sport === 3 ? "Συνήθως έχει δίκιο η αγορά." : "Κοίτα πρώτα ποιοι λείπουν."}</p>` : ""}
   ${refSays(m, l.type) ? `<h4>Διαιτητής</h4><p class="lead">${esc(refSays(m, l.type))}</p>` : ""}
   ${chart(o)}
@@ -224,7 +224,7 @@ const pills = rs => `<span class="pills">${rs.map(r => `<i class="r${{ "Ν": "w"
 
 /* ---------- διαιτητής ---------- */
 const refLow = r => r.n < 5 || !r.avg;
-const refCards = r => `${c1(r.avg.y)} κίτρινες ανά αγώνα${r.base?.y ? `, ${Math.abs(r.avg.y - r.base.y) < .3 ? "όσες και ο μέσος διαιτητής" : `${r.avg.y > r.base.y ? "περισσότερες" : "λιγότερες"} από τον μέσο διαιτητή (${c1(r.base.y)})`}` : ""}`;
+const refCards = r => `${c1(r.avg.y)} κίτρινες ανά αγώνα${r.base?.y ? `, ${Math.abs(r.avg.y - r.base.y) < .5 ? `περίπου όσες ο μέσος διαιτητής (${c1(r.base.y)})` : `${r.avg.y > r.base.y ? "περισσότερες" : "λιγότερες"} από τον μέσο διαιτητή (${c1(r.base.y)})`}` : ""}`;
 function refSays(m, t) {      // για αγορές με κάρτες και πέναλτι
   const r = m.ref; if (!r || refLow(r)) return "";
   if (t === 141) return `Ο ${r.name} δείχνει ${refCards(r)}.`;
@@ -237,7 +237,7 @@ function refBox(m) {
   const row = (t, k, f = c1) => r.avg[k] == null ? "" : `<tr><td>${t}</td><td>${f(r.avg[k])}</td><td>${r.base?.[k] == null ? "-" : f(r.base[k])}</td></tr>`, T = (r.teams || []).map((t, i) => [t, i ? m.away.name : m.home.name]);
   const v = refLow(r) || r.base?.y == null || r.n < 8 ? "" : r.avg.y - r.base.y >= .5 ? "Αυστηρός" : r.avg.y - r.base.y <= -.5 ? "Χαλαρός" : "Στον μέσο όρο";
   return `<div id="ref"><h2>Διαιτητής</h2><p class="lead"><b>${esc(r.name)}</b>${v ? `. ${v} στις κάρτες.` : ""} ${refLow(r) ? `${r.n ? `Έχουμε μόνο ${r.n === 1 ? "1 αγώνα" : r.n + " αγώνες"} του` : "Δεν έχουμε αγώνες του"} στη βάση, λίγα για συμπέρασμα.` : `Από ${r.n} αγώνες του τελευταίου χρόνου.`}</p>
-  ${refLow(r) ? "" : `<table class="rf"><thead><tr><th>Ανά αγώνα</th><th>Αυτός</th><th>Μέσος</th></tr></thead><tbody>${row("Κίτρινες", "y")}${row("Κόκκινες", "r", x => x.toFixed(2).replace(".", ","))}${row("Φάουλ", "f")}${row("Πέναλτι", "p", x => x.toFixed(2).replace(".", ","))}${row("Νίκες γηπεδούχων", "h", pc)}</tbody></table>`}
+  ${refLow(r) ? "" : `<table class="rf"><thead><tr><th>Ανά αγώνα</th><th>Αυτός</th><th>Μέσος</th></tr></thead><tbody>${row("Κίτρινες", "y")}${row("Κόκκινες", "r", x => x.toFixed(2).replace(".", ","))}${row("Φάουλ", "f")}${row("Πέναλτι", "p", x => x.toFixed(2).replace(".", ","))}${r.n >= 15 ? row("Νίκες γηπεδούχων", "h", pc) : ""}</tbody></table>`}
   ${T.map(([t, n]) => t.n ? `<p class="fine">Με ${esc(n)} σε ${t.n === 1 ? "1 αγώνα" : t.n + " αγώνες"}: ${[[t.w, "νίκη", "νίκες"], [t.d, "ισοπαλία", "ισοπαλίες"], [t.l, "ήττα", "ήττες"]].filter(x => x[0]).map(x => `${x[0]} ${x[0] === 1 ? x[1] : x[2]}`).join(", ")}.</p>` : "").join("")}
   ${T.length && T.every(([t]) => t.y != null) ? `<p class="fine">Κίτρινες που παίρνουν οι ομάδες στους τελευταίους αγώνες τους: ${T.map(([t, n]) => `${esc(n)} ${c1(t.y)}`).join(", ")}.</p>` : ""}</div>`;
 }
