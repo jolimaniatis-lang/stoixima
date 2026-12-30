@@ -26,7 +26,7 @@ async function betGames() {
   if (all.every(x => !x)) throw "net"; const by = {}, deep = new Set((ix?.games || []).filter(g => g.deep).map(g => g.id));
   for (const x of all.filter(Boolean).sort((a, b) => b.l - a.l)) for (const g of x.g) {
     const h = g.homeCompetitor, a = g.awayCompetitor; if (!h || !a || ![1, 2, 3].includes(g.sportId)) continue;
-    const e = by[g.id] ||= { id: g.id, sport: g.sportId, at: g.startTime.slice(0, 16), h: h.name, a: a.name, hc: [h.color, h.awayColor], ac: [a.color, a.awayColor], comp: g.competitionDisplayName || "", names: [], pop: deep.has(g.id) ? .02 : 0 }; e.names.push([h.name, a.name]);
+    const e = by[g.id] ||= { id: g.id, sport: g.sportId, at: g.startTime.slice(0, 16), h: h.name, a: a.name, hi: h.id, ai: a.id, hc: [h.color, h.awayColor], ac: [a.color, a.awayColor], comp: g.competitionDisplayName || "", names: [], pop: deep.has(g.id) ? .02 : 0 }; e.names.push([h.name, a.name]);
   }
   // η πηγή δίνει καμιά φορά το ίδιο ελληνικό όνομα σε άλλη ομάδα (Barnsley και Burnley = «Μπέρνλι»): το κρατά όποια του μοιάζει πιο πολύ, η άλλη μένει στα αγγλικά
   const T = {}; for (const g of Object.values(by)) if (g.names.length > 1) for (const i of [0, 1]) { const [el, en] = g.names.map(n => n[i]); if (el !== en) ((T[g.sport + el] ||= {})[en] ||= []).push([g, i ? "a" : "h"]); }
@@ -52,7 +52,7 @@ async function readBet(src) {      // αρχεία εικόνας ή κείμε�
   bt.err = ""; busy(typeof src === "string" ? "Ψάχνω τους αγώνες" : "Ετοιμάζω την ανάγνωση. Την πρώτη φορά κατεβαίνουν περίπου 8 MB.");
   try {
     const games = betGames(); games.catch(() => { }); const text = typeof src === "string" ? src : await ocr(src); busy("Ψάχνω τους αγώνες");
-    const legs = Bets.read(text, await games); if (legs.length) { bt.draft = legs; bt.edit = -1; bt.text = null; } else { bt.err = "Δεν αναγνώρισα αγώνα σε αυτό που έβαλες. Διόρθωσε το κείμενο ή πρόσθεσε τις επιλογές με το χέρι."; bt.text = [].concat(text).join("\n").trim(); }
+    const G = await games; let legs = Bets.read(text, G); if (!legs.length) legs = Bets.loose(text, G, await load("who.json").catch(() => ({})), nowAth()); if (legs.length) { bt.draft = legs; bt.edit = -1; bt.text = null; } else { bt.err = "Δεν βρήκα επιλογές σε αυτό που έβαλες. Διόρθωσε το κείμενο ή πρόσθεσέ τες με το χέρι."; bt.text = [].concat(text).join("\n").trim(); }
   } catch (e) { bt.err = e === "net" ? "Δεν υπάρχει σύνδεση με την πηγή των αγώνων. Δοκίμασε ξανά." : "Δεν μπόρεσα να διαβάσω την εικόνα. Δοκίμασε άλλο στιγμιότυπο ή επικόλλησε το κείμενο."; }
   bt.busy = ""; if (here() === "b") { drawBets(); scrollTo(0, 0); }
 }
@@ -76,7 +76,7 @@ function form(x, i) {
 function review() {
   const D = bt.draft, bad = D.filter(x => !x.g || x.l.ask).length;
   return `<h2>Έλεγξε τι κατάλαβα</h2><p class="lead">${bad ? (bad === 1 ? "Μία επιλογή δεν τη διάβασα. Πάτησέ τη για να τη συμπληρώσεις." : `${bad} επιλογές δεν τις διάβασα. Πάτησέ τες για να τις συμπληρώσεις.`) : "Αν κάτι δεν είναι όπως στο δελτίο σου, πάτησέ το και διόρθωσέ το."}</p>
-  <div class="rows rv">${D.map((x, i) => `<div class="rvl"><button class="cr" data-bedit="${i}" aria-expanded="${bt.edit === i}">${ico(x.g?.sport || "slip")}<span><b>${x.g && !x.l.ask ? esc(say(x.l, x.g)) : `<em class="up">Διάλεξε ${x.g ? "επιλογή" : "αγώνα"}</em>`}</b><small>${x.g ? `${esc(x.g.h)} - ${esc(x.g.a)}. ${at(x.g.at)}` : ""}${x.l.k === "x" && !x.l.ask ? " Μόνο το σκορ." : x.l.ask && x.l.raw ? ` Διάβασα: ${esc(x.l.raw)}` : ""}</small></span>${ico("down", "chev")}</button><button class="rm" data-bdrop="${i}" aria-label="Αφαίρεση επιλογής">${ico("del")}</button>${bt.edit === i ? form(x, i) : ""}</div>`).join("")}</div>
+  <div class="rows rv">${D.map((x, i) => `<div class="rvl"><button class="cr" data-bedit="${i}" aria-expanded="${bt.edit === i}">${ico(x.g?.sport || "slip")}<span><b>${x.g && !x.l.ask ? esc(say(x.l, x.g)) : `<em class="up">Διάλεξε ${x.g ? "επιλογή" : "αγώνα"}</em>`}</b><small>${x.g ? `${esc(x.g.h)} - ${esc(x.g.a)}. ${at(x.g.at)}` : x.l.raw ? `Διάβασα: ${esc(x.l.raw)}` : ""}${x.l.k === "x" && !x.l.ask ? " Μόνο το σκορ." : x.g && x.l.ask && x.l.raw ? ` Διάβασα: ${esc(x.l.raw)}` : ""}</small></span>${ico("down", "chev")}</button><button class="rm" data-bdrop="${i}" aria-label="Αφαίρεση επιλογής">${ico("del")}</button>${bt.edit === i ? form(x, i) : ""}</div>`).join("")}</div>
   <button class="lnk addl" data-badd>${ico("plus")}Πρόσθεσε επιλογή</button>
   <button class="btn wide" data-bsave ${bad || !D.length ? "disabled" : ""}>Παρακολούθησέ το</button><button class="btn ghost wide" data-bcancel>Ακύρωση</button>`;
 }
@@ -187,7 +187,7 @@ document.addEventListener("click", e => {
   else if (d.bedit) { bt.edit = bt.edit === +d.bedit ? -1 : +d.bedit; drawBets(); $.querySelector(`[data-bedit="${+d.bedit}"]`).focus({ preventScroll: true }); betGames().catch(() => { }); }
   else if (d.bdrop) { D.splice(+d.bdrop, 1); bt.edit = -1; if (!D.length) bt.draft = null; drawBets(); }
   else if ("bdone" in d) { bt.edit = -1; drawBets(); }
-  else if (d.bgame) { const x = D[bt.edit], g = bt.G.find(y => y.id === +d.bgame); if (g) { D[bt.edit] = x.l.ask || x.g?.sport !== g.sport ? blank(g) : { g, l: x.l }; delete D[bt.edit].l.ask; drawBets(); $.querySelector('[data-f="kind"]').focus(); } }
+  else if (d.bgame) { const x = D[bt.edit], g = bt.G.find(y => y.id === +d.bgame); if (g) { D[bt.edit] = x.l.ask || x.g && x.g.sport !== g.sport ? blank(g) : { g, l: x.l }; delete D[bt.edit].l.ask; if (!x.g) for (const y of D) if (!y.g && !y.l.ask) y.g = g; drawBets(); $.querySelector('[data-f="kind"]').focus(); } }
   else if ("bsave" in d) { saveBet(D); bt.draft = null; drawBets(); scrollTo(0, 0); tickBets(); }
   else if ("bplay" in d) playSlip();
   else if (d.dplay) { saveBet(bt.day.days[0].slips[+d.dplay].legs.map(l => legFrom({ ...l, market: l.name, pick: dayPick(l) }, String(l.type)))); location.hash = "b"; }

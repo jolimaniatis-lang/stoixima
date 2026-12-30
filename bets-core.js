@@ -103,6 +103,24 @@ const Bets = (() => {
     const all = [].concat(texts).flatMap(t => readOne(t, G)), key = ({ g, l: { raw, ...x } }) => JSON.stringify([g.id, x]), seen = new Set();
     return all.filter(x => (x.l.ask !== 1 || !all.some(y => y.g.id === x.g.id && !y.l.ask)) && !seen.has(key(x)) && seen.add(key(x)));
   }
+  // κείμενο χωρίς τις δύο ομάδες: ο αγώνας βρίσκεται από τον παίκτη (who: {ομάδα: [ονόματα]}) ή από τη μία ομάδα· αλλιώς τον διαλέγει ο χρήστης
+  function loose(texts, G, who = {}, now = "") {
+    const near = L => L.sort((a, b) => Math.abs(Date.parse(a.at) - Date.parse(now)) - Math.abs(Date.parse(b.at) - Date.parse(now)))[0] || null, P = Object.entries(who).flatMap(([t, N]) => N.map(n => [+t, words(n)])), out = [], seen = new Set();
+    const byPlayer = n => { const w = words(n), T = P.map(([t, x]) => [alike(w, x), t]).filter(x => x[0] >= .8).sort((a, b) => b[0] - a[0]); if (!T.length) return null; const top = T.filter(x => x[0] > T[0][0] - .03).map(x => x[1]); return near(G.filter(g => top.includes(g.hi) || top.includes(g.ai))); };
+    for (const text of [].concat(texts)) {
+      const L = text.split("\n").map(x => clean(tidy(x))).filter(x => /[\p{L}\d]/u.test(x) && !JUNK.test(plain(x)));
+      for (let i = 0; i < L.length; i++) for (const n of [1, 2]) {
+        if (n === 2 && i + 1 >= L.length) break; const t = L.slice(i, i + n).join(" "); let ls = legs(t, null).filter(l => l.k !== "x"), g = null;
+        if (ls[0]?.who === "p") g = byPlayer(ls[0].player);
+        if (!g) { const C = G.map(g => [g, legs(t, g)]).filter(([, l]) => l.some(x => x.side || x.who === 1 || x.who === 2)); if (C.length) { g = near(C.map(x => x[0])); ls = C.find(x => x[0] === g)[1]; } }
+        if (!ls.length || (n === 1 && ls.every(l => l.sure === false) && L[i + 1] && !legs(L[i + 1], null).length)) continue;
+        for (const { sure, ...l } of ls) { const { raw, ...x } = l, k = JSON.stringify([g?.id, x]); if (!seen.has(k)) { seen.add(k); out.push({ g, l }); } }
+        i += n - 1; break;
+      }
+    }
+    const one = [...new Set(out.filter(x => x.g).map(x => x.g.id))]; if (one.length === 1) { const g = out.find(x => x.g).g; for (const x of out) x.g ||= g; }      // όλα τα άλλα δείχνουν τον ίδιο αγώνα
+    return out;
+  }
   function readOne(text, G) {
     const L = text.split("\n").map(x => clean(tidy(x))).filter(x => /[\p{L}\d]/u.test(x)).reduce((o, x) => (o.length && /^(\p{Ll}{3,}|\+\s*(?:ριμπ|ασ[ιί]στ|π[οό]ντ|rebound|assist|point|Ριμπ|Ασίστ|Πόντ|Rebound|Assist|Point))/u.test(x) ? o[o.length - 1] = o.at(-1).replace(/\s*@?\s*$/, "") + " " + x : o.push(x), o), []), M = games(L, G), used = new Set(M.flatMap(m => [...Array(m.n).keys()].map(k => m.i + k)));
     const ok = i => L[i] !== undefined && !used.has(i) && !JUNK.test(plain(L[i])) && !(TIME.test(L[i]) && !/over|under|πάνω|κάτω/i.test(L[i]));
@@ -183,6 +201,6 @@ const Bets = (() => {
     return { ...base, s: S.end ? (push ? "push" : good ? "won" : "lost") : "live", good, push, diff: (l.side === 2 ? a - h : h - a) };
   }
   const total = R => R.some(r => r.s === "lost") ? "lost" : R.every(r => r.s === "won" || r.s === "push") ? "won" : R.some(r => r.s === "live" || r.s === "won") ? "live" : "pre";
-  return { plain, fold, words, alike, same, prep, findGame, legs, read, track, total, man, roster };
+  return { plain, fold, words, alike, same, prep, findGame, legs, read, loose, track, total, man, roster };
 })();
 if (typeof module !== "undefined") module.exports = Bets;

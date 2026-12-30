@@ -53,7 +53,7 @@ def summary(db):
     top = [(g, max(g["o"])) for g in games.values() if g["o"][0][2] is not None]
     out["pick"] = [len(top), sum(b[2] for _, b in top), round(sum(b[0] for _, b in top), 1)]
     out["last"] = [{**{k: v for k, v in g.items() if k != "o"}, "p": b[0], "k": b[1], "y": b[2]} for g, b in top[:30]]
-    out["check"] = {r[0]: json.loads(r[1]) for r in db.execute("select k,v from meta where k like 'check%' or k like 'miss%'")}
+    out["check"] = {r[0]: json.loads(r[1]) for r in db.execute("select k,v from meta where k like 'check%' or k like 'miss%' or k='xg'")}
     return out
 
 def gaps(ms):
@@ -133,3 +133,25 @@ def absences(db, sport, weeks=11):
     beta = min((k * (.05 if sport == 2 else .02) for k in range(21)), key=lambda b: L(old, b))
     was, now = L(new, 0), L(new, beta)
     return {"n": len(X), "test": len(new), "beta": round(beta, 2), "was": round(was, 4), "now": round(now, 4), "on": beta > 0 and now < was - .002}
+
+# ---------- xG ----------
+def xgs(db): return {r[0]: r[1:] for r in db.execute("select game,hx,ax from xg where hx is not null")}
+
+def xg_help(db, weeks=20, W=(0, .3, .6), need=300):
+    """Βοηθά το xG; Το βάρος του διαλέγεται στα παλιότερα δύο τρίτα και κρίνεται στο τελευταίο τρίτο. Ισχύει μόνο αν εκεί βελτιώνει την πρόβλεψη καθαρά, όχι από τύχη."""
+    X, gs = xgs(db), db.execute(GAMES, (1,)).fetchall()
+    if len(X) < need or not gs: return None
+    end, R = model.day(gs[-1][1]), []; lo = (end - timedelta(365)).isoformat(); gs = [g for g in gs if g[1] > lo]
+    for k in range(weeks):
+        t0 = end - timedelta(7 * (k + 1)); T = [g for g in gs if g[0] in X and t0 <= model.day(g[1]) < t0 + timedelta(7)]
+        if not T: continue
+        past = [g for g in gs if model.day(g[1]) < t0]; r = {w: model.rate(1, past, t0, X, w) for w in W}
+        for g in T:
+            if min(r[W[-1]].nx.get(g[i], 0) for i in (3, 6)) < 6: continue
+            e = [r[w].expect(g[2], g[3], g[6]) for w in W]
+            if e[0]: R.append((g[1], [-math.log(max(probs(1, x)[hit(g, 3)], 1e-6)) for x in e]))
+    R = [r for _, r in sorted(R)]; cut = len(R) * 2 // 3; old, new = R[:cut], R[cut:]
+    if len(new) < need: return {"n": len(R), "all": len(X), "w": 0, "on": False}
+    mean = lambda v: sum(v) / len(v); i = min(range(len(W)), key=lambda i: mean([r[i] for r in old]))
+    d = [r[i] - r[0] for r in new]; m = mean(d); se = sum((x - m) ** 2 for x in d) ** .5 / len(d)
+    return {"n": len(R), "all": len(X), "test": len(new), "w": W[i], "was": round(mean([r[0] for r in new]), 4), "now": round(mean([r[i] for r in new]), 4), "on": i > 0 and m < -1.64 * se}

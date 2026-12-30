@@ -42,6 +42,14 @@ for (const x of ["Τελικό Αποτέλεσμα & Over/Under - 1 & Over 2.5"
   const want = [[1, ou("pts", 1, 15.5, "p", "Evan Fournier")], [1, ou("ast", 1, 4.5, "p", "Evan Fournier")]];
   A.deepStrictEqual(got(P), want); A.deepStrictEqual(got(P.replace(/ +0\n/, " 21 18 39\n").replace(/ +6\n/, " 25 20 45\n")), want, "σκορ ανά περίοδο");
 }
+// μόνο ο παίκτης ή μία ομάδα, χωρίς τον αγώνα
+{
+  const H = B.prep([{ ...g(1, 2, "Βιλερμπάν", "Ολυμπιακός", "2026-12-30T21:00"), hi: 543, ai: 1042 }, { ...g(2, 2, "Ολυμπιακός", "Ντουμπάι", "2027-01-02T21:00"), hi: 1042, ai: 9 }, { ...g(3, 1, "Αστον Βίλα", "Λίβερπουλ", "2026-12-30T22:15"), hi: 5, ai: 6 }]), W = { 1042: ["Evan Fournier", "Tyrique Jones"], 543: ["Nando De Colo"] }, now = "2026-12-30T22:07", got = x => B.loose(x, H, W, now).map(({ g, l: { raw, ...x } }) => [g?.id, x]);
+  A.deepStrictEqual(got("Evan Fournier Over 15.5 πόντους\nEvan Fournier Over 4.5 ασίστ"), [[1, ou("pts", 1, 15.5, "p", "Evan Fournier")], [1, ou("ast", 1, 4.5, "p", "Evan Fournier")]]);
+  A.deepStrictEqual(got("Εβάν Φουρνιέ πάνω από 15,5 πόντους"), [[1, ou("pts", 1, 15.5, "p", "Εβάν Φουρνιέ")]]); A.deepStrictEqual(got("Νίκη Λίβερπουλ"), [[3, { k: "res", side: 2 }]]);
+  A.deepStrictEqual(got("Γιώργος Κανένας Over 10.5 πόντους"), [[undefined, ou("pts", 1, 10.5, "p", "Γιώργος Κανένας")]]); A.deepStrictEqual(got("καλημέρα τι κάνεις"), []);
+  A.deepStrictEqual(got("Over 2.5\nΣυνολικά Γκολ"), [[undefined, ou("goals", 1, 2.5)]]);
+}
 // πορεία
 const st = (h, a, id) => [{ id, value: String(h), competitorId: 1 }, { id, value: String(a), competitorId: 2 }], d = (o = {}) => ({ sportId: 1, statusGroup: 3, gameTimeDisplay: "63'", homeCompetitor: { id: 1, score: 1, lineups: { members: [{ id: 9, status: 1, stats: [{ type: 30, value: "63'" }, { type: 3, value: "4" }, { type: 5, value: "1" }, { type: 6, value: "1" }, { type: 27, value: "0" }] }, { id: 8, status: 3 }] } }, awayCompetitor: { id: 2, score: 0 }, members: [{ id: 9, name: "Morgan Rogers" }, { id: 8, name: "Cole Palmer" }], ...o }), T = (l, D, s) => { const r = B.track(l, D || d(), s); return [r.s, r.v ?? null, r.left ?? null, r.good ?? null]; };
 A.deepStrictEqual(T(ou("cor", 1, 9.5), d(), st(5, 2, 8)), ["live", 7, 3, false]); A.deepStrictEqual(T(ou("cor", 1, 9.5), d(), st(8, 2, 8)), ["won", 10, null, true]); A.deepStrictEqual(T(ou("cor", -1, 9.5), d(), st(5, 2, 8)), ["live", 7, 2, true]); A.deepStrictEqual(T(ou("cor", -1, 9.5), d(), st(8, 2, 8)), ["lost", 10, null, false]);

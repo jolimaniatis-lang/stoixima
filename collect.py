@@ -274,6 +274,11 @@ def main(out):
         o = m.pop("official", None)
         if o: m["ref"] = book.match(o, m["at"], m["home"]["id"], m["away"]["id"])
     dump(out + "/refs.json", book.all())
+    # ποιος παίζει πού, για δελτία που γράφουν μόνο τον παίκτη
+    who, plays = {}, {t for g in index for t in (g["hi"], g["ai"])}
+    for t, n in db.execute("select distinct l.team, l.name from logs l join games g on g.id=l.game where g.at>? and l.name is not null", ((now - timedelta(60)).isoformat()[:16],)):
+        if t in plays: who.setdefault(t, []).append(n)
+    dump(out + "/who.json", who)
     print("διαιτητές:", len(book.by), "αγώνες:", sum(map(len, book.by.values())), "ορισμένοι σήμερα:", sum("ref" in m for m in deep), "από", sum(m["sport"] == 1 for m in deep), "έλεγχος:", referee.check(db))
     db.execute("delete from logs where game in (select id from games where at<?)", ((now - timedelta(200)).isoformat()[:16],))
     db.commit()
@@ -287,10 +292,15 @@ def main(out):
             if s == 3 and fn is track.absences or r and r[0] > fresh and not (fn is track.absences and len(todo_logs) > 50): continue
             v = fn(db, s)
             if v: db.execute("insert or replace into meta values(?,?,?)", (k, json.dumps(v), now.isoformat())); print(k, {a: b for a, b in v.items() if a != "bins"})
+    r = db.execute("select v,at from meta where k='xg'").fetchone(); have = db.execute("select count(hx) from xg").fetchone()[0]
+    if not r or r[1] < fresh or have > json.loads(r[0])["all"] + 800:      # ξανά κάθε εβδομάδα ή όταν μαζευτούν αρκετοί καινούριοι
+        v = track.xg_help(db)
+        if v: db.execute("insert or replace into meta values('xg',?,?)", (json.dumps(v), now.isoformat())); print("xG έλεγχος", v); r = (json.dumps(v),)
+    use = json.loads(r[0]) if r else {}
     done, ready = set(), []
     for s in (1, 2, 3):
         gs = db.execute("select id,at,comp,hid,home,hs,aid,away,as_ from games where sport=? and at>?", (s, (now - timedelta(HISTORY)).isoformat()[:16])).fetchall()
-        rt, by = model.rate(s, gs, now.replace(tzinfo=None)), {}
+        rt, by = model.rate(s, gs, now.replace(tzinfo=None), *((track.xgs(db), use["w"]) if s == 1 and use.get("on") else ())), {}
         for g in gs: by.setdefault(g[3], []).append(g); by.setdefault(g[6], []).append(g)
         r = db.execute("select v from meta where k=?", (f"miss{s}",)).fetchone(); r = json.loads(r[0]) if r else {}
         squads = track.Squads(db, s) if r.get("on") else None

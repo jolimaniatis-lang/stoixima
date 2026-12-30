@@ -172,6 +172,20 @@ for i in range(40): d.execute("insert into games values(?,1,?,?,1,'Α',1,2,'Β',
 calls_ = []; fake_ = lambda p, games: calls_.append(games) or {"statistics": st_(1, 2, (76, ("1.2", "0.4"))) if games < 20 else []}
 assert xg.collect(d, fake_, [7, 99], "2026-01-01", 100, lambda: False, []) == 28 and calls_[0] == 19      # νεότεροι πρώτα, και στοπ μετά από 8 αγώνες χωρίς xG
 assert xg.collect(d, fake_, [7, 99], "2026-01-01", 100, lambda: False, []) == 0 and d.execute("select count(hx) from xg").fetchone()[0] == 20
+# ο έλεγχος ανάβει μόνο όταν το xG πραγματικά βοηθά: φτιαχτό πρωτάθλημα, μία με αληθινό xG και μία με άσχετο
+import random
+def league_(real):
+    rnd = random.Random(4); d = collect.opened(":memory:"); S_ = [rnd.gauss(0, .55) for _ in range(60)]; i = 0
+    for k in range(40):
+        for _ in range(1):
+            T_ = rnd.sample(range(60), 60)
+            for h, a in zip(T_[::2], T_[1::2]):
+                x, y = 1.5 * math.exp(S_[h] - S_[a]), 1.2 * math.exp(S_[a] - S_[h]); po = lambda l: sum(rnd.random() < l / 40 for _ in range(40)); i += 1
+                d.execute("insert into games values(?,1,?,7,?,'Α',?,?,'Β',?)", (i, (datetime(2026, 1, 1, 20) + timedelta(7 * k + _)).isoformat()[:16], h, po(x), a, po(y)))
+                d.execute("insert into xg values(?,?,?,null,null,null,null)", (i, *((x, y) if real else (rnd.uniform(.3, 3), rnd.uniform(.3, 3)))))
+    return d
+import math; v_ = track.xg_help(league_(True), need=150); assert v_["on"] and v_["now"] < v_["was"], v_
+v_ = track.xg_help(league_(False), need=150); assert not v_["on"], v_
 # --- δελτίο ημέρας
 import daily
 def dm_(i, q, own=None, comp="Αγγλία, Πρεμιέρ Λίγκ", at="2026-12-30T20:00"):

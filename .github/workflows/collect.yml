@@ -58,6 +58,7 @@ jobs:
         env:
           JOJAPI_KEY: ${{ secrets.JOJAPI_KEY }}
           REFRESH: ${{ inputs.refresh }}
+          XG: ${{ github.event_name == 'push' && 100 || 1500 }}      # νέα έκδοση: να βγαίνει γρήγορα, η μεγάλη φόρτωση στις προγραμματισμένες
         run: python3 collect.py data
       - name: Αποθήκευση βάσης
         if: steps.due.outputs.go == '1'

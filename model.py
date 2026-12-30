@@ -17,7 +17,7 @@ num = lambda x: gr(x, 2 if x * 2 % 1 else 1) if x % 1 else str(int(x))
 
 class Ratings:
     """Επίθεση και άμυνα κάθε ομάδας, διορθωμένες για τη δύναμη των αντιπάλων. Ποδόσφαιρο πολλαπλασιαστικά, μπάσκετ προσθετικά."""
-    def __init__(self, sport, games, now):
+    def __init__(self, sport, games, now, xg=None, w=0):
         self.sport, mul = sport, sport == 1
         gs = [g for g in games if g[HS] is not None and g[HS] >= 0 and g[AS] >= 0 and g[COMP] != 570 and day(g[AT]) < now]
         sums = {}
@@ -25,11 +25,19 @@ class Ratings:
             s = sums.setdefault(g[COMP], [0, 0, 0]); s[0] += g[HS]; s[1] += g[AS]; s[2] += 1
         ph, pa = PRIOR[sport]
         self.base = {c: ((s[0] + 30 * ph) / (s[2] + 30), (s[1] + 30 * pa) / (s[2] + 30)) for c, s in sums.items()}
-        self.n, rows = {}, {}
+        self.n, self.nx, rows, scale = {}, {}, {}, {}
+        for g in gs if w else ():      # το xG στα μέτρα των γκολ κάθε διοργάνωσης, για να μην αλλάζει το σύνολο
+            x = xg.get(g[ID])
+            if x: s = scale.setdefault(g[COMP], [30, 30]); s[0] += g[HS] + g[AS]; s[1] += x[0] + x[1]
+        mix, w = w, 0
         for g in gs:
+            hs, as_, x = g[HS], g[AS], xg.get(g[ID]) if mix else None
+            if x:
+                k = scale[g[COMP]][0] / scale[g[COMP]][1]; hs, as_ = (1 - mix) * hs + mix * k * x[0], (1 - mix) * as_ + mix * k * x[1]
+                for t in (g[HID], g[AID]): self.nx[t] = self.nx.get(t, 0) + 1
             w = .5 ** ((now - day(g[AT])).days / HALFLIFE[sport])
             bh, ba = self.base[g[COMP]]
-            for t, o, f, a, bf, bg in ((g[HID], g[AID], g[HS], g[AS], bh, ba), (g[AID], g[HID], g[AS], g[HS], ba, bh)):
+            for t, o, f, a, bf, bg in ((g[HID], g[AID], hs, as_, bh, ba), (g[AID], g[HID], as_, hs, ba, bh)):
                 rows.setdefault(t, []).append((o, f, a, bf, bg, w)); self.n[t] = self.n.get(t, 0) + 1
         z = 1.0 if mul else 0.0
         self.opp = {t: sum(self.n[r[0]] for r in rs) / len(rs) for t, rs in rows.items()}
@@ -69,7 +77,7 @@ class Tennis:
         p = 1 / (1 + (1 / self.win(h, a) - 1) ** .55)      # το σκέτο Elo υπερβάλλει: το .55 βγήκε από 2.923 παλιούς αγώνες και επιβεβαιώθηκε σε άλλους τόσους
         return p, 1 - p
 
-rate = lambda sport, games, now: Tennis(games, now) if sport == 3 else Ratings(sport, games, now)
+rate = lambda sport, games, now, xg=None, w=0: Tennis(games, now) if sport == 3 else Ratings(sport, games, now, xg, w)
 
 def grid(lh, la, n=11):
     p = lambda l, k: math.exp(-l) * l ** k / math.factorial(k)
