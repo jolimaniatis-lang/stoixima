@@ -36,6 +36,12 @@ for (const x of ["Τελικό Αποτέλεσμα & Over/Under - 1 & Over 2.5"
   const bad = got(P.replace("Όπαογ 5.5", "Ξζψ 5.5")); A.strictEqual(bad.length, 5); A.strictEqual(bad.filter(x => x[1].ask).length, 1, "ό,τι δεν διαβάζεται το ρωτάει"); A.deepStrictEqual(bad.filter(x => !x[1].ask), want.filter((_, i) => i !== 3));
   A.strictEqual(got(P.replace("ο. X2\n", "")).filter(x => x[1].ask).length, 1);
 }
+// ζωντανό δελτίο της Superbet: το σκορ δίπλα στις ομάδες (30/12/2026)
+{
+  const H = B.prep([g(1, 2, "Βιλερμπάν", "Ολυμπιακός", "2026-12-30T21:00"), g(2, 1, "Ολυμπιακός", "Άρης", "2026-12-31T21:00")]), P = "& Διεθνή « Euroleague\n\nQ1-1 EN\n\nΒιλερμπάν                            0\n\nΟλυμπιακός                           6\n\nCEE                 2\nBET COMBO                 380 ¥ 470\n\nΦ Evan Fournier Over 15.5 πόντους (Συµπ. Παράταση)\n\n® Evan Fournier Over 4.5 ασίστ (Συµπ. Παράταση)\n", got = x => B.read(x, H).map(({ g, l: { raw, ...x } }) => [g.id, x]);
+  const want = [[1, ou("pts", 1, 15.5, "p", "Evan Fournier")], [1, ou("ast", 1, 4.5, "p", "Evan Fournier")]];
+  A.deepStrictEqual(got(P), want); A.deepStrictEqual(got(P.replace(/ +0\n/, " 21 18 39\n").replace(/ +6\n/, " 25 20 45\n")), want, "σκορ ανά περίοδο");
+}
 // πορεία
 const st = (h, a, id) => [{ id, value: String(h), competitorId: 1 }, { id, value: String(a), competitorId: 2 }], d = (o = {}) => ({ sportId: 1, statusGroup: 3, gameTimeDisplay: "63'", homeCompetitor: { id: 1, score: 1, lineups: { members: [{ id: 9, status: 1, stats: [{ type: 30, value: "63'" }, { type: 3, value: "4" }, { type: 5, value: "1" }, { type: 6, value: "1" }, { type: 27, value: "0" }] }, { id: 8, status: 3 }] } }, awayCompetitor: { id: 2, score: 0 }, members: [{ id: 9, name: "Morgan Rogers" }, { id: 8, name: "Cole Palmer" }], ...o }), T = (l, D, s) => { const r = B.track(l, D || d(), s); return [r.s, r.v ?? null, r.left ?? null, r.good ?? null]; };
 A.deepStrictEqual(T(ou("cor", 1, 9.5), d(), st(5, 2, 8)), ["live", 7, 3, false]); A.deepStrictEqual(T(ou("cor", 1, 9.5), d(), st(8, 2, 8)), ["won", 10, null, true]); A.deepStrictEqual(T(ou("cor", -1, 9.5), d(), st(5, 2, 8)), ["live", 7, 2, true]); A.deepStrictEqual(T(ou("cor", -1, 9.5), d(), st(8, 2, 8)), ["lost", 10, null, false]);

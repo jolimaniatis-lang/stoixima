@@ -30,6 +30,7 @@ const Bets = (() => {
     return v >= .74 ? best : null;
   }
   const SEP = /\s+(?:[-–—]+|vs?\.?)\s+/i, clean = s => s.replace(/^[^\p{L}\d+]+/u, "").replace(/\s{2,}/g, "  ").trim();
+  const bare = s => s.replace(/(\s+\d{1,3}){1,6}\s*$/, "").trim();      // ζωντανό δελτίο: το σκορ γράφεται δίπλα στην ομάδα
   const TIME = /\b([01]?\d|2[0-3]):([0-5]\d)\b/;
   function games(L, G) {      // [{i, n: πόσες γραμμές πιάνει, g}]
     const out = [];
@@ -39,7 +40,7 @@ const Bets = (() => {
       for (const [s, k] of [[L[i], 1], [L[i] + " " + next, 2], [L[i] + " " + next + " " + next2, 3]]) {
         const p = s.replace(/\s{2,}.*$/, m => SEP.test(m) ? m : "").split(SEP); if (p.length === 2 && (k === 1 || SEP.test(L[i]) || /\s[-–—]\s*$/.test(L[i]) || /^[-–—]\s/.test(next))) { hit = findGame(p[0], p[1], G, t); if (hit) { n = k; break; } }
       }
-      if (!hit && next && !SEP.test(L[i]) && !SEP.test(next) && L[i].length > 2 && next.length > 2) { const g = findGame(L[i], next, G, t); if (g && g.w.some(([h, a]) => alike(words(L[i]), h) >= .78 && alike(words(next), a) >= .78)) { hit = g; n = 2; } }
+      if (!hit && next && !SEP.test(L[i]) && !SEP.test(next) && L[i].length > 2 && next.length > 2) for (const [x, y] of [[L[i], next], [bare(L[i]), bare(next)]]) { const g = !hit && x && y && findGame(x, y, G, t); if (g && g.w.some(([h, a]) => alike(words(x), h) >= .78 && alike(words(y), a) >= .78)) { hit = g; n = 2; } }
       if (hit) { out.push({ i, n, g: hit }); i += n - 1; }
     }
     return out;
@@ -95,7 +96,7 @@ const Bets = (() => {
   const LOOK = { u: "uυύμόοo0θ", n: "nπηήνhm", d: "dαάaδοo", e: "eεέοόoθςc", r: "rγτρfг", o: "oοόθ0qς", v: "vνυύγyu" };
   const seen = (w, t) => { const c = [...w.toLowerCase()]; return c.length === t.length && c.filter((x, i) => LOOK[t[i]].includes(x)).length >= t.length - (t.length > 4 ? 1 : 0); };      // «Όπαογ» = «Under» γραμμένο με ελληνικά γράμματα
   const word = s => s.replace(/^(\p{L}{4,5})(?=\s*\d)/u, w => /^(over|under|πάνω|κάτω|πανω|κατω|άνω)$/i.test(w) ? w + " " : seen(w, "under") ? "Under " : seen(w, "over") ? "Over " : w);
-  const dot = s => s.replace(/^[\s|:;.,\-]*(?:[oοόOΟΌ0Q©®°º•●○◦]\s?[.,:;|]?\s+|[©®°º•●○◦]\s*)(?=\S)(?!\d+[.,]\d)/u, "");      // το κυκλάκι μπροστά από κάθε επιλογή του bet builder
+  const dot = s => s.replace(/^[\s|:;.,\-]*(?:[oοόOΟΌ0QΦφ©®°º•●○◦]\s?[.,:;|]?\s+|[©®°º•●○◦]\s*)(?=\S)(?!\d+[.,]\d)/u, "");      // το κυκλάκι μπροστά από κάθε επιλογή του bet builder
   const tidy = s0 => word(dot(s0)).replace(/\+?\s*(Προσθήκη|Προσθηκη|Add)\s*$/i, "").replace(/^\s*[ΊΙἸἼIÍlι|!\]ί1](\s{2,}.*)?$/u, "1$1").replace(/^\s*[ΧXΧхx×](\s{2,}.*)?$/u, "X$1");
   // κάθε εικόνα διαβάζεται μόνη της, ώστε κομμένη κάρτα της μιας να μην κολλήσει σε αγώνα της άλλης
   function read(texts, G) {
