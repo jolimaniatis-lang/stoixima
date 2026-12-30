@@ -27,6 +27,15 @@ for (const x of ["Τελικό Αποτέλεσμα & Over/Under - 1 & Over 2.5"
   // κομμένη κάρτα πάνω, αγώνας χωρίς επιλογή κάτω: η ξένη επιλογή δεν κολλάει πουθενά
   A.deepStrictEqual(got("1\nΤελικό Αποτέλεσμα   1.83\nΣήμερα, 21:45\nΝόριτς\nΤσάρλτον\nΑρχική"), [[5, "?"]]);
 }
+// bet builder της Superbet, όπως το διάβασε η εφαρμογή (30/12/2026): κυκλάκια, «Over15», «Όπαογ», «Ίο Ημίχρονο»
+{
+  const H = B.prep([g(1, 1, "Ίπσουιτς", "Τσέλσι", "2026-12-30T22:15"), g(2, 1, "Αστον Βίλα", "Λίβερπουλ", "2026-12-30T22:15")]), P = "11:02                        all -Ι 51\n\n« Telegram\n\n< | ΠΛΗΡΟΦΟΡΙΕΣΣΤΟΙΧ..ἢἡ ἃ [ἢ\n\nΣτοιχήματα Σχόλια\n\n® Αγγλία » Premier League               + Προσθήκη\nΣήμερα, 22:15\nΊπσουιτς\n\nΤσέλσι\n\nBET BUILDER                                                                        1.60\n\nο. X2\nΔιπλή Ευκαιρία\n\no 2-5\nΕύρος Γκολ\n\n® Αγγλία » Premier League                 + Προσθήκη\nΣήμερα, 22:15\n\nΆστον Βίλα\n\nΛίβερπουλ\n\nBET BUILDER                                                                        1.50\n\nο Over15\nΣυνολικά Γκολ\n\nO Όπαογ 5.5\nΣυνολικά Γκολ\n\n© Over 2.5\nΊο Ημίχρονο - Συνολικἁ Κόρνερ\n\n29 Δεκ 2026 — 22:17\n\nΣΥΝΟΛΙΚΗ ΑΠΟΔΟΣΗ                                                         2.40\n";
+  const got = x => B.read(x, H).map(({ g, l: { raw, ...x } }) => [g.id, x]), rng = { k: "rng", stat: ["goals"], lo: 2, hi: 5, who: 0 }, first = { part: 1, ...ou("cor", 1, 2.5) };
+  const want = [[1, { k: "dc", side: 2 }], [1, rng], [2, ou("goals", 1, 1.5)], [2, ou("goals", -1, 5.5)], [2, first]];
+  A.deepStrictEqual(got(P), want); A.deepStrictEqual(got(P.replace("Over15", "Over 1.5").replace("Όπαογ", "Under").replace("Ίο", "1ο").replace("ο. X2", "Χ2").replace("o 2-5", "2-5")), want, "καθαρή ανάγνωση");
+  const bad = got(P.replace("Όπαογ 5.5", "Ξζψ 5.5")); A.strictEqual(bad.length, 5); A.strictEqual(bad.filter(x => x[1].ask).length, 1, "ό,τι δεν διαβάζεται το ρωτάει"); A.deepStrictEqual(bad.filter(x => !x[1].ask), want.filter((_, i) => i !== 3));
+  A.strictEqual(got(P.replace("ο. X2\n", "")).filter(x => x[1].ask).length, 1);
+}
 // πορεία
 const st = (h, a, id) => [{ id, value: String(h), competitorId: 1 }, { id, value: String(a), competitorId: 2 }], d = (o = {}) => ({ sportId: 1, statusGroup: 3, gameTimeDisplay: "63'", homeCompetitor: { id: 1, score: 1, lineups: { members: [{ id: 9, status: 1, stats: [{ type: 30, value: "63'" }, { type: 3, value: "4" }, { type: 5, value: "1" }, { type: 6, value: "1" }, { type: 27, value: "0" }] }, { id: 8, status: 3 }] } }, awayCompetitor: { id: 2, score: 0 }, members: [{ id: 9, name: "Morgan Rogers" }, { id: 8, name: "Cole Palmer" }], ...o }), T = (l, D, s) => { const r = B.track(l, D || d(), s); return [r.s, r.v ?? null, r.left ?? null, r.good ?? null]; };
 A.deepStrictEqual(T(ou("cor", 1, 9.5), d(), st(5, 2, 8)), ["live", 7, 3, false]); A.deepStrictEqual(T(ou("cor", 1, 9.5), d(), st(8, 2, 8)), ["won", 10, null, true]); A.deepStrictEqual(T(ou("cor", -1, 9.5), d(), st(5, 2, 8)), ["live", 7, 2, true]); A.deepStrictEqual(T(ou("cor", -1, 9.5), d(), st(8, 2, 8)), ["lost", 10, null, false]);
@@ -36,5 +45,10 @@ A.strictEqual(T({ k: "res", side: 1 })[0], "live"); A.strictEqual(T({ k: "res", 
 A.strictEqual(T({ k: "hcp", side: 2, line: 1.5 }, d({ statusGroup: 4 }))[0], "won"); A.strictEqual(T({ k: "btts", yes: true })[0], "live"); A.strictEqual(T({ k: "btts", yes: false }, d({ awayCompetitor: { id: 2, score: 1 } }))[0], "lost");
 // παράταση: μετράει το σκορ των 90 λεπτών· και τίποτα πριν την έναρξη
 A.strictEqual(T({ k: "res", side: 0 }, d({ statusGroup: 4, homeCompetitor: { id: 1, score: 2 }, stages: [{ id: 9, homeCompetitorScore: 1, awayCompetitorScore: 1, isEnded: true }], awayCompetitor: { id: 2, score: 1 } }))[0], "won"); A.strictEqual(T(ou("goals", -1, 2.5), d({ statusGroup: 2 }))[0], "pre"); A.strictEqual(T(ou("goals", -1, 2.5), d({ statusGroup: 4, statusText: "Αναβλήθηκε" }))[0], "na");
+{ // εύρος γκολ και κόρνερ πρώτου ημιχρόνου
+  const r = { k: "rng", stat: ["goals"], lo: 2, hi: 3, who: 0 }, sc = (h, a, o = {}) => d({ homeCompetitor: { id: 1, score: h }, awayCompetitor: { id: 2, score: a }, ...o }), t = (...x) => { const q = B.track(...x); return [q.s, q.v, q.left ?? null, q.good]; }, h1 = e => ({ stages: [{ id: 7, homeCompetitorScore: 0, awayCompetitorScore: 0, isEnded: e }] }), c = { part: 1, ...ou("cor", 1, 2.5) };
+  A.deepStrictEqual(t(r, sc(1, 0)), ["live", 1, 1, false]); A.deepStrictEqual(t(r, sc(1, 1)), ["live", 2, 1, true]); A.strictEqual(t(r, sc(2, 2))[0], "lost"); A.strictEqual(t(r, sc(2, 1, { statusGroup: 4 }))[0], "won"); A.strictEqual(t(r, sc(1, 0, { statusGroup: 4 }))[0], "lost");
+  A.deepStrictEqual(t(c, d(h1(false)), st(1, 0, 8)), ["live", 1, 2, false]); A.strictEqual(t(c, d(h1(true)), st(5, 4, 8), st(2, 0, 8))[0], "lost"); A.strictEqual(t(c, d(h1(true)), st(5, 4, 8), st(2, 1, 8))[0], "won"); A.strictEqual(t(c, d(h1(true)), st(5, 4, 8))[0], "na", "ποτέ κόρνερ όλου του αγώνα για ημίχρονο");
+}
 A.strictEqual(B.total([{ s: "won" }, { s: "live" }]), "live"); A.strictEqual(B.total([{ s: "won" }, { s: "lost" }, { s: "pre" }]), "lost"); A.strictEqual(B.total([{ s: "won" }, { s: "push" }]), "won"); A.strictEqual(B.total([{ s: "won" }, { s: "na" }]), "live");
 console.log("ΣΤΟΙΧΗΜΑΤΑ: ΟΛΑ ΣΩΣΤΑ");

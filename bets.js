@@ -13,6 +13,7 @@ function say(l, g) {
   if (l.k === "dnb") return `Νίκη ${T(l.side)}, επιστροφή στην ισοπαλία`;
   if (l.k === "hcp") return `${T(l.side)} ${l.line > 0 ? "+" : ""}${num(l.line)}${half}`;
   if (l.k === "btts") return `${l.yes ? "Σκοράρουν και οι δύο" : "Δεν σκοράρουν και οι δύο"}${half}`;
+  if (l.k === "rng") return `${l.who ? T(l.who) + ": " : ""}${l.lo} έως ${l.hi} ${sname(l.stat.join("+"))}${half}`;
   if (l.k === "ou") { const w = l.who === "p" ? l.player + ": " : l.who === "e" ? "Κάθε ομάδα: " : l.who ? T(l.who) + ": " : ""; return `${w}${l.who === "p" && l.stat[0] === "goals" && l.dir > 0 && l.line === .5 ? "σκοράρει" : `${w ? (l.dir > 0 ? "πάνω" : "κάτω") : l.dir > 0 ? "Πάνω" : "Κάτω"} από ${num(l.line)} ${sname(l.stat.join("+")).replace("πόντοι", "πόντους")}`}${half}`; }
   return l.raw || "Άλλη αγορά";
 }
@@ -61,19 +62,21 @@ const slipTabs = h => `<nav class="tabs" aria-label="Δελτίο">${[["n", "Τ�
 const opt = (v, t, s) => `<option value="${esc(v)}" ${String(v) === String(s) ? "selected" : ""}>${esc(t)}</option>`;
 const kindOf = l => l.k === "ou" ? "ou:" + l.stat.join("+") : l.k;
 function form(x, i) {
-  const { g, l } = x, sp = g?.sport || 1, K = [["res", sp === 3 ? "Νικητής" : "Αποτέλεσμα ή νικητής"], ...(sp === 1 ? [["dc", "Διπλή ευκαιρία"], ["dnb", "Ισοπαλία, επιστροφή"], ["btts", "Σκοράρουν και οι δύο"]] : []), ...(sp < 3 ? [["hcp", "Χάντικαπ"]] : []), ...S1[sp].map(s => ["ou:" + s, "Πάνω ή κάτω: " + sname(s)]), ["x", "Άλλη, μόνο το σκορ"]], T = g ? [[1, g.h], [2, g.a]] : [];
+  const { g, l } = x, sp = g?.sport || 1, K = [["res", sp === 3 ? "Νικητής" : "Αποτέλεσμα ή νικητής"], ...(sp === 1 ? [["dc", "Διπλή ευκαιρία"], ["dnb", "Ισοπαλία, επιστροφή"], ["btts", "Σκοράρουν και οι δύο"], ["rng", "Εύρος γκολ"]] : []), ...(sp < 3 ? [["hcp", "Χάντικαπ"]] : []), ...S1[sp].map(s => ["ou:" + s, "Πάνω ή κάτω: " + sname(s)]), ["x", "Άλλη, μόνο το σκορ"]], T = g ? [[1, g.h], [2, g.a]] : [];
   return `<div class="ef" data-leg="${i}"><label>Αγώνας<input data-f="q" type="search" autocomplete="off" placeholder="Γράψε ομάδα για αλλαγή" value=""></label><div class="eg"></div>
   ${g ? `<label>Αγορά<select data-f="kind">${K.map(k => opt(k[0], k[1], kindOf(l))).join("")}</select></label>
   ${["res", "dc", "dnb", "hcp"].includes(l.k) ? `<label>Επιλογή<select data-f="side">${(l.k === "res" ? (sp === 1 ? [T[0], [0, "Ισοπαλία"], T[1]] : T) : l.k === "dc" ? [[1, g.h + " ή ισοπαλία"], [2, g.a + " ή ισοπαλία"], [3, g.h + " ή " + g.a]] : T).map(k => opt(k[0], k[1], l.side)).join("")}</select></label>` : ""}
   ${l.k === "btts" ? `<label>Επιλογή<select data-f="yes">${opt(1, "Ναι", +l.yes)}${opt(0, "Όχι", +l.yes)}</select></label>` : ""}
   ${l.k === "ou" ? `<label>Για<select data-f="who">${opt(0, "Σύνολο αγώνα", l.who)}${T.map(k => opt(k[0], k[1], l.who)).join("")}${opt("p", "Παίκτη", l.who)}${opt("e", "Κάθε ομάδα", l.who)}</select></label>${l.who === "p" ? `<label>Παίκτης<input data-f="player" value="${esc(l.player || "")}" autocomplete="off"></label>` : ""}<label>Πλευρά<select data-f="dir">${opt(1, "Πάνω", l.dir)}${opt(-1, "Κάτω", l.dir)}</select></label>` : ""}
+  ${l.k === "rng" ? `<label>Από<input data-f="lo" inputmode="numeric" value="${+l.lo}"></label><label>Έως<input data-f="hi" inputmode="numeric" value="${+l.hi}"></label>` : ""}
+  ${["res", "dc", "btts", "hcp", "ou", "rng"].includes(l.k) && sp === 1 ? `<label>Διάρκεια<select data-f="part">${opt(0, "Όλος ο αγώνας", l.part || 0)}${opt(1, "Πρώτο ημίχρονο", l.part || 0)}</select></label>` : ""}
   ${l.k === "ou" || l.k === "hcp" ? `<label>Όριο<input data-f="line" inputmode="text" value="${esc(num(l.line))}"></label>` : ""}` : ""}
   <button class="btn" data-bdone>Εντάξει</button></div>`;
 }
 function review() {
   const D = bt.draft, bad = D.filter(x => !x.g || x.l.ask).length;
   return `<h2>Έλεγξε τι κατάλαβα</h2><p class="lead">${bad ? (bad === 1 ? "Μία επιλογή δεν τη διάβασα. Πάτησέ τη για να τη συμπληρώσεις." : `${bad} επιλογές δεν τις διάβασα. Πάτησέ τες για να τις συμπληρώσεις.`) : "Αν κάτι δεν είναι όπως στο δελτίο σου, πάτησέ το και διόρθωσέ το."}</p>
-  <div class="rows rv">${D.map((x, i) => `<div class="rvl"><button class="cr" data-bedit="${i}" aria-expanded="${bt.edit === i}">${ico(x.g?.sport || "slip")}<span><b>${x.g && !x.l.ask ? esc(say(x.l, x.g)) : `<em class="up">Διάλεξε ${x.g ? "επιλογή" : "αγώνα"}</em>`}</b><small>${x.g ? `${esc(x.g.h)} - ${esc(x.g.a)}. ${at(x.g.at)}` : ""}${x.l.k === "x" && !x.l.ask ? " Μόνο το σκορ." : ""}</small></span>${ico("down", "chev")}</button><button class="rm" data-bdrop="${i}" aria-label="Αφαίρεση επιλογής">${ico("del")}</button>${bt.edit === i ? form(x, i) : ""}</div>`).join("")}</div>
+  <div class="rows rv">${D.map((x, i) => `<div class="rvl"><button class="cr" data-bedit="${i}" aria-expanded="${bt.edit === i}">${ico(x.g?.sport || "slip")}<span><b>${x.g && !x.l.ask ? esc(say(x.l, x.g)) : `<em class="up">Διάλεξε ${x.g ? "επιλογή" : "αγώνα"}</em>`}</b><small>${x.g ? `${esc(x.g.h)} - ${esc(x.g.a)}. ${at(x.g.at)}` : ""}${x.l.k === "x" && !x.l.ask ? " Μόνο το σκορ." : x.l.ask && x.l.raw ? ` Διάβασα: ${esc(x.l.raw)}` : ""}</small></span>${ico("down", "chev")}</button><button class="rm" data-bdrop="${i}" aria-label="Αφαίρεση επιλογής">${ico("del")}</button>${bt.edit === i ? form(x, i) : ""}</div>`).join("")}</div>
   <button class="lnk addl" data-badd>${ico("plus")}Πρόσθεσε επιλογή</button>
   <button class="btn wide" data-bsave ${bad || !D.length ? "disabled" : ""}>Παρακολούθησέ το</button><button class="btn ghost wide" data-bcancel>Ακύρωση</button>`;
 }
@@ -91,15 +94,16 @@ function prior(l, g) {      // τι ξέραμε πριν από τον αγών
   else if (l.k === "ou" && !l.who && ["goals", "pts"].includes(l.stat.join())) o = L(g.sport === 1 ? 3 : 34, x => parseFloat(String(x.opt).replace(",", ".")) === l.line)?.options.find(x => x.num === (l.dir > 0 ? 2 : 1));
   return o ? `Πριν από τον αγώνα: η αγορά έδινε ${pc(o.market)}${o.own != null ? `, εμείς ${pc(o.own)}` : ""}.` : "";
 }
-const stateOf = (x, g) => x.r || (bt.live[g.id] ? Bets.track(x.l, bt.live[g.id].d, bt.live[g.id].s) : { s: "pre", load: g.at <= nowAth() });
+const stateOf = (x, g) => x.r || (bt.live[g.id] ? Bets.track(x.l, bt.live[g.id].d, bt.live[g.id].s, bt.live[g.id].s1) : { s: "pre", load: g.at <= nowAth() });
 function legRow(x, g) {
   const l = x.l, r = stateOf(x, g), T = i => i === 1 ? g.h : g.a, ou = r.v !== undefined; let note = "", bar = "", big = "";
   const min = parseInt(r.clock, 10);
   if (r.s === "na") note = esc(r.why || ""); else if (r.s === "push") note = "Επιστροφή ποσού";
   else if (ou) {
-    const goal = r.line === .5 && l.stat[0] === "goals" && l.who === "p", top = Math.max(r.line * 1.35, r.v, 1); big = goal ? "" : `${num(r.v)}<small> / ${num(r.over ? Math.floor(r.line) + 1 : r.line)}</small>`;
+    const goal = r.line === .5 && l.stat[0] === "goals" && l.who === "p", top = Math.max(r.line * 1.35, r.v, 1); big = goal ? "" : r.hi ? `${num(r.v)}<small> / ${r.lo}-${r.hi}</small>` : `${num(r.v)}<small> / ${num(r.over ? Math.floor(r.line) + 1 : r.line)}</small>`;
     bar = goal ? "" : `<div class="pg ${r.s === "lost" ? "bad" : r.s === "won" || r.good ? "ok" : ""}" aria-hidden="true"><i style="width:${r.v / top * 100}%"></i><s style="left:${r.line / top * 100}%"></s></div>`;
-    if (r.s === "live") { note = r.over ? (goal ? "Δεν έχει σκοράρει ακόμη" : `Θέλει ${r.left === 1 ? "1 ακόμη" : r.left + " ακόμη"}`) : r.left < 0 ? "Στο όριο" : r.left === 0 ? "Δεν αντέχει άλλο" : `Αντέχει ${r.left === 1 ? "άλλο 1" : "άλλα " + r.left}`; if (r.bench) note += ". Δεν έχει παίξει ακόμη"; else if (g.sport === 1 && l.who !== "p" && l.who !== "e" && min >= 15 && !l.part && l.stat[0] !== "goals") note += `. Με αυτόν τον ρυθμό, γύρω στα ${Math.round(r.v / Math.min(min, 90) * 90)}`; }
+    if (r.s === "live" && r.hi) note = r.good ? (r.left ? `Μέσα στο εύρος. Αντέχει ${r.left === 1 ? "άλλο 1" : "άλλα " + r.left}` : "Μέσα στο εύρος. Δεν αντέχει άλλο") : `Θέλει ${r.left === 1 ? "1 ακόμη" : r.left + " ακόμη"}`;
+    else if (r.s === "live") { note = r.over ? (goal ? "Δεν έχει σκοράρει ακόμη" : `Θέλει ${r.left === 1 ? "1 ακόμη" : r.left + " ακόμη"}`) : r.left < 0 ? "Στο όριο" : r.left === 0 ? "Δεν αντέχει άλλο" : `Αντέχει ${r.left === 1 ? "άλλο 1" : "άλλα " + r.left}`; if (r.bench) note += ". Δεν έχει παίξει ακόμη"; else if (g.sport === 1 && l.who !== "p" && l.who !== "e" && min >= 15 && !l.part && l.stat[0] !== "goals") note += `. Με αυτόν τον ρυθμό, γύρω στα ${Math.round(r.v / Math.min(min, 90) * 90)}`; }
   } else if (r.s === "live") note = l.k === "btts" ? (l.yes ? "Λείπει ακόμη γκολ" : "Προς το παρόν βγαίνει") : r.push ? "Προς το παρόν επιστροφή ποσού" : r.good ? "Προς το παρόν βγαίνει" : "Προς το παρόν δεν βγαίνει";
   else if (r.load) note = bt.off ? "Δεν υπάρχει σύνδεση" : "Φέρνω τα στοιχεία";
   const cl = { won: "y", lost: "n", live: r.good ? "gd" : "w" }[r.s] || "", word = { won: "Βγήκε", lost: "Χάθηκε", live: "Σε εξέλιξη", push: "Επιστροφή", pre: "Δεν άρχισε", na: "Χωρίς στοιχεία" }[r.s], pr = x.r ? "" : prior(l, g);
@@ -127,11 +131,11 @@ function drawBets() {
 async function tickBets() {
   clearTimeout(bt.timer); if (here() !== "b" || document.hidden) return;
   const now = nowAth(), open = st.bets.flatMap(b => b.legs).filter(x => !x.r), G = [...new Map(open.map(x => [x.g.id, x.g])).values()], act = G.filter(g => g.at <= now);
-  const res = await Promise.all(act.map(async g => { try { const [d, s] = await Promise.all([bget("game/", `gameId=${g.id}`), bget("game/stats/", `games=${g.id}`).catch(() => ({}))]); bt.live[g.id] = { d: d.game, s: s.statistics || [] }; return 1; } catch { return 0; } }));
+  const res = await Promise.all(act.map(async g => { try { const half = g.sport === 1 && open.some(x => x.g.id === g.id && x.l.part === 1 && x.l.stat && x.l.stat[0] !== "goals"), [d, s, h] = await Promise.all([bget("game/", `gameId=${g.id}`), bget("game/stats/", `games=${g.id}`).catch(() => ({})), half ? bget("game/stats/", `games=${g.id}&filterId=6`) : null]), is1 = h?.statisticsFilters?.some(f => f.filterId === 6) && (h.actualGameStatistics?.filterId ?? 6) === 6; bt.live[g.id] = { d: d.game, s: s.statistics || [], s1: is1 ? h.statistics : null }; return 1; } catch { return 0; } }));
   bt.off = act.length > 0 && !res.some(Boolean);
   await Promise.all(G.filter(g => !(g.id in bt.pre)).map(g => load(`m/${g.id}.json`).then(m => { bt.pre[g.id] = m; }, () => { bt.pre[g.id] = null; })));
   if (!bt.refs) { bt.refs = {}; load("refs.json").then(r => { bt.refs = r; }, () => { }); }
-  let done = false; for (const x of open) { const L = bt.live[x.g.id]; if (L?.d.statusGroup === 4) { x.r = Bets.track(x.l, L.d, L.s); done = true; } } if (done) store.set();
+  let done = false; for (const x of open) { const L = bt.live[x.g.id]; if (L?.d.statusGroup === 4) { x.r = Bets.track(x.l, L.d, L.s, L.s1); done = true; } } if (done) store.set();
   if (here() !== "b") return; if (!bt.busy && !bt.draft && bt.text === null && !bt.ask) { const y = scrollY; drawBets(); scrollTo(0, y); }
   if (open.length) bt.timer = setTimeout(tickBets, 30000);
 }
@@ -191,7 +195,8 @@ document.addEventListener("click", e => {
 document.addEventListener("change", e => {
   if (e.target.id === "shot") { const f = [...e.target.files].slice(0, 6); if (f.length) readBet(f); return; }
   const f = e.target.dataset?.f, x = bt.draft?.[bt.edit]; if (!f || !x || f === "q") return; const v = e.target.value, l = x.l; delete l.ask;
-  if (f === "kind") { const [k, s] = v.split(":"), y = { raw: l.raw || "", k }; if (["res", "dnb", "dc", "hcp"].includes(k)) y.side = l.side === 2 ? 2 : 1; if (k === "hcp") y.line = l.k === "hcp" ? l.line : 1.5; if (k === "btts") y.yes = true; if (k === "ou") Object.assign(y, { stat: s.split("+"), dir: l.dir || 1, line: l.k === "ou" ? l.line : x.g.sport === 2 ? 160.5 : 2.5, who: l.who || 0, ...(l.player ? { player: l.player } : {}) }); x.l = y; }
+  if (f === "kind") { const [k, s] = v.split(":"), y = { raw: l.raw || "", k }; if (["res", "dnb", "dc", "hcp"].includes(k)) y.side = l.side === 2 ? 2 : 1; if (k === "hcp") y.line = l.k === "hcp" ? l.line : 1.5; if (k === "btts") y.yes = true; if (k === "rng") Object.assign(y, { stat: ["goals"], lo: 2, hi: 5, who: 0 }); if (l.part && k !== "x") y.part = l.part; if (k === "ou") Object.assign(y, { stat: s.split("+"), dir: l.dir || 1, line: l.k === "ou" ? l.line : x.g.sport === 2 ? 160.5 : 2.5, who: l.who || 0, ...(l.player ? { player: l.player } : {}) }); x.l = y; }
+  else if (f === "part") { if (+v) l.part = 1; else delete l.part; } else if (f === "lo" || f === "hi") { const n = parseInt(v, 10); if (n >= 0) { l[f] = n; if (l.lo > l.hi) l[f === "lo" ? "hi" : "lo"] = n; } }
   else if (f === "side" || f === "dir") l[f] = +v; else if (f === "yes") l.yes = v === "1"; else if (f === "who") l.who = v === "p" || v === "e" ? v : +v; else if (f === "player") l.player = v.trim(); else if (f === "line") { const n = parseFloat(v.replace(",", ".")); if (!isNaN(n)) l.line = n; }
   if (l.who === "p" && !l.player && x.l === l) l.player = "";
   drawBets(); $.querySelector(`.ef [data-f="${f}"]`)?.focus({ preventScroll: true });

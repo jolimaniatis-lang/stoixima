@@ -50,7 +50,7 @@ const Bets = (() => {
   const NOISE = /over\s*\/\s*under|o\s*\/\s*u\b|πανω\s*\/\s*κατω|(ανω|πανω) ?κατω|\(?(συμπ|περιλ|incl)[^)]*(παρατ|ot)[^)]*\)?|bet ?builder|bb\b|boost|\bαγωνα\b/g;
   const KNOWN = /over|under|πανω|κατω|\bανω\b|\bαπο\b|συνολικ\S*|συνολο|total|αριθμοσ|γκολ|goals?|κορνερ\S*|corners?|καρτ\S*|cards?|κιτριν\S*|σουτ|shots?|on target|στην εστια|εντοσ|εστιασ|στο στοχο|ποντ\S*|points?|ριμπαουντ\S*|rebounds?|ασιστ|assists?|τριποντ\S*|threes?|κλεψιμ\S*|steals?|κοψιμ\S*|μπλοκ|blocks?|φαουλ|οφσαιντ|παικτ\S*|player|στατιστικα|επιδοσ\S*|εμφανισεισ|να σημειωσει|να εχει|σημειωνει|πετυχαινει|τουλαχιστον|ομαδασ?|κανονικη διαρκεια|τελικο αποτελεσμα|νικητησ|αποτελεσμα|νικη|νικαει|κερδιζει|χαντικαπ|handicap|spread|εναλλακτικ\S*|διπλη ευκαιρια|σκοραρει|σκορερ|οποτεδηποτε|anytime|goalscorer|scorer|\d?ο? ?ημιχρον\S*|πρωτο|1st half|να |και |στη?ν? |του |τησ |των |η |ο /g;
   function legs(text, g) {
-    let s = plain(text).replace(/,(?=\d)/g, ".").replace(NOISE, " ").replace(/@?\s*\b\d+\.\d\d\b\s*$/, " ").replace(/\s+/g, " ").trim(); if (!s) return [];
+    let s = plain(text).replace(/,(?=\d)/g, ".").replace(NOISE, " ").replace(/(^|[\s-])[1ιil|!][οo0ºη°]?\s+(?=ημιχρ)/g, "$11ο ").replace(/@?\s*\b\d+\.\d\d\b\s*$/, " ").replace(/\s+/g, " ").trim(); if (!s) return [];
     const sp = g?.sport || 1, base = { raw: text.trim() }, first = /1ο? ?ημιχρ|πρωτο ημιχρ|1st half|α.? ημιχρ/.test(s), part = first ? 1 : /ημιχρ|περιοδ|δεκαλεπτ|τεταρτο|quarter|half|\bσετ\b|λεπτο|μεχρι το/.test(s) ? 9 : 0; if (part) base.part = part;
     const side = t => { t = t.trim(); if (!g || !t) return 0; const w = words(t), N = g.w || prep([g])[0].w, p = Math.max(...N.map(n => alike(w, n[0]))), q = Math.max(...N.map(n => alike(w, n[1]))); return Math.max(p, q) < .68 ? 0 : p > q ? 1 : 2; };
     const rest = () => s.replace(/[+-]?\d+(\.\d+)?\+?/g, " ").replace(KNOWN, " ").replace(/[^\p{L}' ]/gu, " ").replace(/(?<!\p{L})\p{L}(?!\p{L})/gu, " ").replace(/\s+/g, " ").trim();
@@ -58,12 +58,14 @@ const Bets = (() => {
     const nameOf = r => { const R = new Set(r.split(" ")); return text.split(/[\s,()\-–+:]+/).filter(w => R.has(plain(w).replace(/[^\p{L}']/gu, ""))).join(" "); };
     const out = [], ou = /(over|πανω|\bανω|under|κατω|(?<![\p{L}])[ou])\s*(?:απο)?\s*(\d+(?:\.\d+)?)(?!\d)/u.exec(s), plus = /(?<![\d.,])(\d{1,2})\s?\+(?!\s*\p{L})/u.exec(s);
     if (/πρωτοσ (σκορερ|που)|τελευταιοσ σκορερ|first goalscorer|ακριβεσ σκορ|correct score|χωρισ να δεχ|κρατησει|κρατα το μηδεν|to nil|clean sheet|πεναλτι|αποβολη|(αποτελεσμα|νικ).*(&| και ).*(over|under|πανω|κατω|σκορ)|ημιχρονο ?\/ ?τελικο|διαφορα/.test(s)) return [{ ...base, k: "x" }];
+    const range = /ευροσ|πολλαπλα γκολ|multi ?-?goals?|goal range|^\d{1,2} ?[-–—] ?\d{1,2} γκολ|γκολ ?[-–—:]? \d{1,2} ?[-–—] ?\d{1,2}$/.test(s) && /(?<![\d.])(\d{1,2})\s?[-–—]\s?(\d{1,2})(?![\d.])/.exec(s);
+    if (range && +range[1] < +range[2]) { const c = STAT.find(x => x[1].test(s))?.[0], who = side(rest().replace(/ευροσ|πολλαπλα|multi|range/g, " ")); return sp === 1 ? [{ ...base, k: "rng", stat: [c || "goals"], lo: +range[1], hi: +range[2], who }] : [{ ...base, k: "x" }]; }
     const btts = /και οι (2|δυο)( ομαδ\S*)?|\bg\s*\/\s*g\b|\bgg\b|goal\s*\/\s*goal|γκολ\s*\/\s*γκολ|αμφοτερ|both teams/.test(s) && !/καρτ|κορνερ/.test(s);
     if (btts) { out.push({ ...base, k: "btts", yes: !/\b(no|ng)\b|(?<!\p{L})οχι(?!\p{L})/u.test(s) }); if (!ou) return out; }
     const scorer = !btts && /σκοραρει|σκορερ|goalscorer|anytime/.test(s);
     if (scorer && !ou) { const r = rest(); return r.length > 2 && !side(r) ? [{ ...base, k: "ou", stat: ["goals"], dir: 1, line: plus ? plus[1] - .5 : .5, who: "p", player: nameOf(r) }] : []; }
     if (ou || plus) {
-      const dir = plus && !ou ? 1 : /^(over|πανω|ανω|o)/.test(ou[1]) ? 1 : -1, line = ou ? +ou[2] : plus[1] - .5;
+      const dir = plus && !ou ? 1 : /^(over|πανω|ανω|o)/.test(ou[1]) ? 1 : -1, whole = ou && !ou[2].includes(".") && /\d5$/.test(ou[2]) && (sp === 1 || (sp === 2 && +ou[2] >= 1000)), line = ou ? +ou[2] / (whole ? 10 : 1) : plus[1] - .5;      // «Over15»: η ανάγνωση έχασε την τελεία του 1.5
       let stat = STAT.find(x => x[1].test(s))?.[0]; if (stat) stat = [stat];
       else { stat = [["pts", /ποντ|points?/], ["reb", /ριμπ|rebound/], ["ast", /ασιστ|assist/]].filter(x => x[1].test(s)).map(x => x[0]); if (/γκολ|goals?/.test(s)) stat = ["goals"]; }
       const named = stat.length > 0; if (!named) stat = [sp === 2 ? "pts" : "goals"]; if (sp === 3 || /γκειμ|games?\b/.test(s)) return [{ ...base, k: "x" }];
@@ -74,7 +76,7 @@ const Bets = (() => {
     }
     const hc = /([+-])\s*(\d+(?:\.\d+)?)\s*\)?$/.exec(s) || /([+-])(\d+(?:\.\d+)?)/.exec(s), pick = /(?:^|[-:\s])\(?(1x|x1|x2|2x|12|1|x|2)\)?\s*$/.exec(s.replace(/χ/g, "x"))?.[1], r = rest();
     if (hc && +hc[2] && (/χαντικαπ|handicap|spread/.test(s) || side(r))) { const sd = side(r) || (/(?:^|\s)([12])(?=\s*\(?[+-])/.exec(s)?.[1] | 0); return sd ? [{ ...base, k: "hcp", side: sd, line: +(hc[1] + hc[2]) }] : []; }
-    if (/διπλη ευκαιρια|double chance/.test(s) || /^(1x|x2|12)$/.test(s) || /\S (η|ή|or|\/) (ισοπαλια|x)$/.test(s)) {
+    if (/διπλη ευκαιρια|double chance/.test(s) || /^(1x|x2|12)$/.test(s.replace(/χ/g, "x")) || /\S (η|ή|or|\/) (ισοπαλια|x)$/.test(s)) {
       if (pick?.length === 2) return [{ ...base, k: "dc", side: { "1x": 1, x1: 1, x2: 2, "2x": 2, 12: 3 }[pick] }];
       const p = r.replace(/ισοπαλια|\bdraw\b/g, " ").trim(), sd = side(p); return /ισοπαλια|draw|x$/.test(s) && sd ? [{ ...base, k: "dc", side: sd }] : / ?η ?/.test(s) && !sd && p ? [{ ...base, k: "dc", side: 3 }] : [];
     }
@@ -87,27 +89,35 @@ const Bets = (() => {
     }
     return [];
   }
+  const MARKET = /^(διπλη ευκαιρια|τελικο αποτελεσμα|νικητησ|συνολικ\S* (γκολ|κορνερ|καρτ|ποντ|σουτ)|συνολο (γκολ|κορνερ|καρτ|ποντ|σουτ)|ευροσ|χαντικαπ|.{0,4}ημιχρονο ?[-–—])/;
   const JUNK = /συνολικη αποδοση|ποσο|πονταρισμα|πιθαν|κερδη|cash ?out|στοιχημα id|αριθμοσ|κωδικοσ|παιξεισ|καταθεση|αρχικη|casino|κουπονι|supersocial|followers|αντιγραφ|αξια|bonus|προβολη|περισσοτερ/;
   // κουμπιά των εφαρμογών που πέφτουν στην ίδια γραμμή, και το σκέτο «1» που η ανάγνωση το βλέπει σαν γράμμα
-  const tidy = s => s.replace(/\+?\s*(Προσθήκη|Προσθηκη|Add)\s*$/i, "").replace(/^\s*[ΊΙἸἼIÍlι|!\]ί1](\s{2,}.*)?$/u, "1$1").replace(/^\s*[ΧXΧхx×](\s{2,}.*)?$/u, "X$1");
+  const LOOK = { u: "uυύμόοo0θ", n: "nπηήνhm", d: "dαάaδοo", e: "eεέοόoθςc", r: "rγτρfг", o: "oοόθ0qς", v: "vνυύγyu" };
+  const seen = (w, t) => { const c = [...w.toLowerCase()]; return c.length === t.length && c.filter((x, i) => LOOK[t[i]].includes(x)).length >= t.length - (t.length > 4 ? 1 : 0); };      // «Όπαογ» = «Under» γραμμένο με ελληνικά γράμματα
+  const word = s => s.replace(/^(\p{L}{4,5})(?=\s*\d)/u, w => /^(over|under|πάνω|κάτω|πανω|κατω|άνω)$/i.test(w) ? w + " " : seen(w, "under") ? "Under " : seen(w, "over") ? "Over " : w);
+  const dot = s => s.replace(/^[\s|:;.,\-]*(?:[oοόOΟΌ0Q©®°º•●○◦]\s?[.,:;|]?\s+|[©®°º•●○◦]\s*)(?=\S)(?!\d+[.,]\d)/u, "");      // το κυκλάκι μπροστά από κάθε επιλογή του bet builder
+  const tidy = s0 => word(dot(s0)).replace(/\+?\s*(Προσθήκη|Προσθηκη|Add)\s*$/i, "").replace(/^\s*[ΊΙἸἼIÍlι|!\]ί1](\s{2,}.*)?$/u, "1$1").replace(/^\s*[ΧXΧхx×](\s{2,}.*)?$/u, "X$1");
   // κάθε εικόνα διαβάζεται μόνη της, ώστε κομμένη κάρτα της μιας να μην κολλήσει σε αγώνα της άλλης
   function read(texts, G) {
     const all = [].concat(texts).flatMap(t => readOne(t, G)), key = ({ g, l: { raw, ...x } }) => JSON.stringify([g.id, x]), seen = new Set();
-    return all.filter(x => (!x.l.ask || !all.some(y => y.g.id === x.g.id && !y.l.ask)) && !seen.has(key(x)) && seen.add(key(x)));
+    return all.filter(x => (x.l.ask !== 1 || !all.some(y => y.g.id === x.g.id && !y.l.ask)) && !seen.has(key(x)) && seen.add(key(x)));
   }
   function readOne(text, G) {
     const L = text.split("\n").map(x => clean(tidy(x))).filter(x => /[\p{L}\d]/u.test(x)).reduce((o, x) => (o.length && /^(\p{Ll}{3,}|\+\s*(?:ριμπ|ασ[ιί]στ|π[οό]ντ|rebound|assist|point|Ριμπ|Ασίστ|Πόντ|Rebound|Assist|Point))/u.test(x) ? o[o.length - 1] = o.at(-1).replace(/\s*@?\s*$/, "") + " " + x : o.push(x), o), []), M = games(L, G), used = new Set(M.flatMap(m => [...Array(m.n).keys()].map(k => m.i + k)));
     const ok = i => L[i] !== undefined && !used.has(i) && !JUNK.test(plain(L[i])) && !(TIME.test(L[i]) && !/over|under|πάνω|κάτω/i.test(L[i]));
     const span = (a, b, g) => {      // επιλογές μέσα σε ένα κομμάτι: πρώτα γραμμή μόνη της, μετά μαζί με τις επόμενες
-      const out = [];
+      const out = [], eaten = new Set(), pure = i => i >= a && i < b && ok(i) && !eaten.has(i) && MARKET.test(plain(L[i])) && !/\d\s*[.,]\s*\d|\d\s?\+|\d\s*[-–—]\s*\d/.test(L[i]) && !legs(L[i], g).length;
+      // πρώτα η επιλογή και κάτω της η αγορά: τότε μια αγορά δεν παίρνει ποτέ την επόμενη επιλογή
+      let below = false; for (let i = a; i < b; i++) if (ok(i)) { if (MARKET.test(plain(L[i])) && pure(i)) break; if (/^(\d{1,2}\s?[-–—]\s?\d{1,2}|[1xχ2]{1,2}|.*\d[.,]5)$/.test(plain(L[i])) || legs(L[i], g).length) { below = pure(i + 1); break; } }
       for (let i = a; i < b; i++) {
-        if (!ok(i)) continue; let r = legs(L[i], g), n = 1; const full = r.length && r.every(x => x.k !== "ou" || x.sure !== false);
-        if (!full) for (let k = 2; k <= 3 && i + k <= b && ok(i + k - 1); k++) { const nx = legs(L[i + k - 1], g); if (nx.length && nx.every(x => x.sure !== false) && k === 2 && r.length) break; if (nx.length && nx[0].sure !== false && !/^\s*(τελικ|νικητ|διπλ|χαντ)/.test(plain(L[i + k - 1])) && !r.length) break; const q = legs(L.slice(i, i + k).join(" "), g); if (q.length && q.every(x => x.sure !== false)) { r = q; n = k; break; } }
-        if (r.length) { out.push(...r); i += n - 1; }
+        if (!ok(i) || eaten.has(i)) continue; if (below && pure(i)) continue; let r = legs(L[i], g), n = 1; const full = r.length && r.every(x => x.k !== "ou" || x.sure !== false);
+        if (!full) for (let k = 2; k <= 3 && i + k <= b && ok(i + k - 1); k++) { const nx = legs(L[i + k - 1], g); if (k === 3 && (/\d/.test(L[i]) && nx.length || MARKET.test(plain(L[i])) && MARKET.test(plain(L[i + 2])))) break; if (nx.length && nx.every(x => x.sure !== false) && k === 2 && r.length) break; if (nx.length && nx[0].sure !== false && !/^\s*(τελικ|νικητ|διπλ|χαντ)/.test(plain(L[i + k - 1])) && !r.length) break; const q = legs(L.slice(i, i + k).join(" "), g); if (q.length && q.every(x => x.sure !== false)) { r = q; n = k; break; } }
+        if (r.length) { out.push(...r); for (let k = 0; k < n; k++) eaten.add(i + k); if (n === 1) { if (pure(i + 1)) eaten.add(i + 1); else if (pure(i - 1)) eaten.add(i - 1); } i += n - 1; }
       }
+      if (out.length) for (let i = a; i < b; i++) if (pure(i)) { eaten.add(i); out.push({ k: "x", raw: [L[i - 1], L[i]].filter((x, j) => x && (j || (i - 1 >= a && ok(i - 1) && !eaten.has(i - 1)))).join(" "), ask: 2 }); }      // αγορά χωρίς επιλογή: τη ρωτάμε, δεν τη χάνουμε σιωπηλά
       return out;
     };
-    const res = [], put = (g, ls) => { for (const l of ls) { const { sure, ...x } = l; const k = JSON.stringify([g?.id, x.k, x.stat, x.dir, x.line, x.side, x.who, x.player, x.yes, x.part]); if (!res.some(y => y.key === k)) res.push({ key: k, g, l: x }); } };
+    const res = [], put = (g, ls) => { for (const l of ls) { const { sure, ...x } = l; const k = JSON.stringify([g?.id, x.k, x.stat, x.dir, x.line, x.side, x.who, x.player, x.yes, x.part, x.lo, x.hi, x.ask && x.raw]); if (!res.some(y => y.key === k)) res.push({ key: k, g, l: x }); } };
     if (!M.length) return [];
     const above = M.filter(m => TIME.test(L[m.i - 1] || "")).length > M.length / 2;      // ώρα πάνω από τις ομάδες: κάρτα της Superbet, οι επιλογές είναι πάντα από κάτω
     const before = !above && span(0, M[0].i, M[0].g).length > 0 && !span(M.at(-1).i + M.at(-1).n, L.length, M.at(-1).g).length;      // η επιλογή γράφεται πάνω από τον αγώνα (Stoiximan, Novibet) ή κάτω (Superbet)
@@ -128,7 +138,7 @@ const Bets = (() => {
   }
   const roster = d => ["homeCompetitor", "awayCompetitor"].flatMap((k, i) => (d[k]?.lineups?.members || []).map(m => ({ ...m, side: i + 1, name: (d.members || []).find(x => x.id === m.id)?.name || "" })));
   function man(d, name) { const w = words(name); let b = null, v = .7; for (const m of roster(d)) { const n = words(m.name), s = Math.max(alike(w, n), w.length === 1 && n.length ? one(w[0], n.at(-1)) - .02 : 0); if (s > v) { v = s; b = m; } } return b; }
-  function value(l, d, st) {      // {v} ή {why}
+  function value(l, d, st, st1) {      // {v} ή {why}
     const sp = d.sportId, two = f => { const a = f(1), b = f(2); return l.who === "e" ? (a === null || b === null ? null : l.dir > 0 ? Math.min(a, b) : Math.max(a, b)) : l.who ? f(l.who) : a === null || b === null ? null : a + b; };
     if (l.who === "p") {
       const m = man(d, l.player); if (!m) return { why: roster(d).length ? "Δεν τον βρίσκω στη σύνθεση" : "" };
@@ -139,18 +149,26 @@ const Bets = (() => {
       return { v };
     }
     if (["goals", "pts"].includes(l.stat[0]) && l.stat.length === 1) { const s = score(d, l.part); return s ? { v: two(i => s.v[i - 1]), end: s.end } : { why: "" }; }
-    if (l.part) return { why: "Μόνο για όλο τον αγώνα έχω αυτό το στατιστικό" };
+    let end; if (l.part) {      // πρώτο ημίχρονο: δικά του στατιστικά· όσο παίζεται, ίδια με όλου του αγώνα
+      if (sp !== 1) return { why: "Μόνο για όλο τον αγώνα έχω αυτό το στατιστικό" };
+      const h = score(d, 1); end = d.statusGroup === END || !!h?.end; if (st1?.length) st = st1; else if (!h || end) return { why: "Η πηγή δεν δίνει στατιστικά ημιχρόνου εδώ" };
+    }
     const T = [d.homeCompetitor.id, d.awayCompetitor.id], get = i => { let t = null; for (const k of l.stat) for (const id of TEAM[sp]?.[k] || []) { const x = (st || []).find(y => y.id === id && y.competitorId === T[i - 1]); if (x) t = (t || 0) + (N(x.value) || 0); } return t; };
-    const v = two(get); return v === null ? { why: d.statusGroup === LIVE || d.statusGroup === END ? "Η πηγή δεν δίνει αυτό το στατιστικό εδώ" : "" } : { v };
+    const v = two(get); return v === null ? { why: d.statusGroup === LIVE || d.statusGroup === END ? "Η πηγή δεν δίνει αυτό το στατιστικό εδώ" : "" } : { v, end };
   }
   // s: pre, live, won, lost, push, na· good: αν τελείωνε τώρα θα κέρδιζε
-  function track(l, d, st) {
+  function track(l, d, st, st1) {
     const now = d.statusGroup, base = { clock: now === END ? "Τελικό" : now === LIVE ? d.sportId === 1 ? d.gameTimeDisplay || d.statusText : [d.statusText, d.gameTimeDisplay].filter(Boolean).join(" ") : "", score: now === LIVE || now === END ? [d.homeCompetitor?.score, d.awayCompetitor?.score].map(Number) : null };
     if (now === END && /αναβλ|ακυρ|διακοπ|postp|cancel|abandon/i.test(plain(d.statusText || ""))) return { ...base, s: "na", why: d.statusText };
     if (now !== LIVE && now !== END) return { ...base, s: "pre" };
     if (l.k === "x" || l.part === 9) return { ...base, s: "na", why: "Αυτή την αγορά δεν την παρακολουθώ, βλέπεις μόνο το σκορ" };
+    if (l.k === "rng") {
+      const r = value(l, d, st, st1); if (r.v == null) return { ...base, s: "na", why: r.why || "Δεν υπάρχουν ακόμη στοιχεία" };
+      const end = now === END || r.end, inside = r.v >= l.lo && r.v <= l.hi, x = { ...base, v: r.v, line: l.hi, lo: l.lo, hi: l.hi, good: inside, end };
+      return r.v > l.hi ? { ...x, s: "lost" } : end ? { ...x, s: inside ? "won" : "lost" } : { ...x, s: "live", left: inside ? l.hi - r.v : l.lo - r.v };
+    }
     if (l.k === "ou") {
-      const r = value(l, d, st); if (r.v == null) return { ...base, s: "na", why: r.why || "Δεν υπάρχουν ακόμη στοιχεία" };
+      const r = value(l, d, st, st1); if (r.v == null) return { ...base, s: "na", why: r.why || "Δεν υπάρχουν ακόμη στοιχεία" };
       const end = now === END || r.end, over = l.dir > 0, past = r.v > l.line, x = { ...base, v: r.v, line: l.line, over, bench: r.bench, end };
       if (past) return { ...x, s: over ? "won" : "lost", good: over }; if (end) return { ...x, s: r.v === l.line ? "push" : over ? "lost" : "won", good: !over };
       return { ...x, s: "live", good: !over, left: over ? Math.floor(l.line) + 1 - r.v : Math.ceil(l.line) - 1 - r.v };
