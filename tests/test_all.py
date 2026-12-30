@@ -158,6 +158,11 @@ B_ = referee.Book(d); r_ = B_.match({"id": 5, "name": "Χ Ψ"}, "2026-12-30T20:0
 assert r_["n"] == 20 and r_["avg"]["y"] == 6 and r_["base"]["y"] == 4 and r_["avg"]["f"] == 22 and r_["teams"][0] == {"n": 20, "w": 0, "d": 0, "l": 20, "y": 2.3}, r_
 assert B_.match({"id": 9, "name": "Νέος"}, "2026-12-30T20:00", 1, 2)["n"] == 0 and set(B_.all()) == {5, 7} and referee.check(d) is None
 assert os.path.exists(out + "/refs.json")
+# --- γκολ: λιγότερο ακραίες εκτιμήσεις, ίδια σειρά, το 1Χ2 μένει ως έχει
+P_ = lambda t, k, e, opt=None: model.own_prob(1, {"type": t, "opt": opt}, {"num": k}, e); hi_, lo_ = (2.6, 1.9), (.9, .8)
+raw_ = lambda e: sum(p for (i, j), p in model.grid(*e).items() if i + j > 2.5)
+assert P_(3, 2, hi_, "2.5") < raw_(hi_) and P_(3, 2, lo_, "2.5") > raw_(lo_) and P_(3, 2, hi_, "2.5") > P_(3, 2, lo_, "2.5") and near(P_(3, 1, hi_, "2.5") + P_(3, 2, hi_, "2.5"), 1)
+assert P_(3, 2, hi_, "1.5") > P_(3, 2, hi_, "2.5") > P_(3, 2, hi_, "3.5") and P_(12, 1, hi_) > P_(12, 1, lo_) and near(P_(1, 1, hi_), sum(p for (i, j), p in model.grid(*hi_).items() if i > j), .001) and model.goals(hi_)[0] > model.goals(hi_)[1]
 # --- δελτίο ημέρας
 import daily
 def dm_(i, q, own=None, comp="Αγγλία, Πρεμιέρ Λίγκ", at="2026-12-30T20:00"):

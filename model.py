@@ -8,7 +8,7 @@ PRIOR = {1: (1.45, 1.2), 2: (81.5, 78.5)}   # αρχικοί μέσοι όροι
 MIN_GAMES, MIN_OPP = 10, 8                  # λιγότεροι αγώνες (ή άγνωστοι αντίπαλοι) -> δεν δίνουμε δική μας εκτίμηση
 SD_DIFF, SD_SUM, SHRINK, HALFLIFE = 14, 18, 1, {1: 120, 2: 240}   # μπάσκετ: διασπορά διαφοράς και συνόλου, πόσο κρατάμε τις ομάδες κοντά στον μέσο όρο, ημέρες για μισό βάρος
 NO_OWN = {7630, 7930}                       # αμερικανικά κολέγια: στον έλεγχο με παλιούς αγώνες η εκτίμηση έβγαινε υπερβολική
-VERSION = "2"                               # αλλάζει μαζί με τους υπολογισμούς, ώστε οι έλεγχοι να ξανατρέχουν αμέσως
+VERSION = "3"                               # αλλάζει μαζί με τους υπολογισμούς, ώστε οι έλεγχοι να ξανατρέχουν αμέσως
 FIRST_HALF = 0.45                           # μερίδιο γκολ που μπαίνουν στο πρώτο ημίχρονο
 day = lambda s: datetime.fromisoformat(s[:16])
 gr = lambda x, n=1: (f"{x:.{n}f}").replace(".", ",")
@@ -92,6 +92,12 @@ def asian(g, side, lead):
             elif d < 0: lose += p
     return win / (win + lose)
 
+def goals(e, c=2.9, w=.63, v=.88):
+    """Αναμενόμενα γκολ για over/under και G/G. Τα σκέτα υπερβάλλουν στα άκρα: το σύνολο πλησιάζει τον μέσο όρο.
+    Οι τρεις αριθμοί βγήκαν από 22.461 αγώνες και επιβεβαιώθηκαν στους επόμενους 11.231. Στο 1Χ2 η ίδια διόρθωση δεν βοηθά."""
+    s, r = c * ((e[0] + e[1]) / 2.7) ** w, (e[0] / e[1]) ** v
+    return s * r / (1 + r), s / (1 + r)
+
 def own_prob(sport, ln, o, exp):
     """Δική μας πιθανότητα για μια επιλογή· None όπου δεν υπάρχει τίμια βάση υπολογισμού (κόρνερ, κάρτες, πέναλτι...)."""
     if not exp: return None
@@ -104,6 +110,7 @@ def own_prob(sport, ln, o, exp):
         if t == 34 and line_of(ln): p = phi((s - line_of(ln)) / SD_SUM); return p if k == 2 else 1 - p
         return None
     f = FIRST_HALF if t in (5, 9, 127) else 1
+    if t in (3, 9, 12): exp = goals(exp)
     lh, la = exp[0] * f, exp[1] * f
     g = grid(lh, la); P = lambda c: sum(p for (i, j), p in g.items() if c(i, j))
     if t in (1, 5): return P([lambda i, j: i > j, lambda i, j: i == j, lambda i, j: i < j][k - 1])
@@ -239,7 +246,7 @@ def analyse(m, games, ratings, fix=None):
             p = own_prob(m["sport"], ln, o, exp)
             o.update(market=round(mp, 3), own=None if p is None else round(p, 3), pro=pro, con=con)
     if exp and m["sport"] != 3:
-        m["expect"] = [round(x, 2 if m["sport"] == 1 else 0) for x in exp]
+        m["expect"] = [round(x, 2 if m["sport"] == 1 else 0) for x in (goals(exp) if m["sport"] == 1 else exp)]
     level = "καλή" if min(n) >= 25 and (m["table"] or m["sport"] == 3) else "μέτρια" if min(n) >= 12 else "μικρή"
     gaps = [t for c, t in ((min(n) < 25, f"λίγοι αγώνες στη βάση ({n[0]} και {n[1]})"), (not h2h, "δεν βρέθηκαν μεταξύ τους αγώνες"), (not m["missing"] and m["sport"] != 3, "η πηγή δεν δίνει απουσίες"), (not m["table"] and m["sport"] != 3, "δεν υπάρχει βαθμολογία")) if c]
     m["facts"], m["data"] = F, {"level": level, "gaps": gaps}
