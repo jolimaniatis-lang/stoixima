@@ -158,4 +158,23 @@ B_ = referee.Book(d); r_ = B_.match({"id": 5, "name": "Χ Ψ"}, "2026-12-30T20:0
 assert r_["n"] == 20 and r_["avg"]["y"] == 6 and r_["base"]["y"] == 4 and r_["avg"]["f"] == 22 and r_["teams"][0] == {"n": 20, "w": 0, "d": 0, "l": 20, "y": 2.3}, r_
 assert B_.match({"id": 9, "name": "Νέος"}, "2026-12-30T20:00", 1, 2)["n"] == 0 and set(B_.all()) == {5, 7} and referee.check(d) is None
 assert os.path.exists(out + "/refs.json")
+# --- δελτίο ημέρας
+import daily
+def dm_(i, q, own=None, comp="Αγγλία, Πρεμιέρ Λίγκ", at="2026-12-30T20:00"):
+    p = 1 / q * .96; O = lambda n, q, p, own, pro: {"num": n, "name": str(n), "odd": q, "market": p, "own": own, "pro": pro, "con": [], "books": [["Stoiximan", q, q], ["Novibet", round(q - .02, 2), q]]}
+    return {"id": i, "sport": 2, "at": at, "compName": comp, "home": {"name": f"Γ{i}", "colors": []}, "away": {"name": f"Φ{i}", "colors": []}, "data": {"level": "καλή"}, "missing": [], "lines": [{"type": 33, "name": "Νικητής", "opt": None, "options": [O(1, q, p, own or p, ["Φόρμα"]), O(2, round(1 / (1.04 - 1 / q), 2), 1 - p, 1 - (own or p), [])]}]}
+DM = [dm_(i, q) for i, q in enumerate([1.2, 1.25, 1.3, 1.35, 1.4, 1.5, 1.55, 1.6, 1.7, 1.75, 1.8, 1.85, 1.9, 1.95, 2.0, 1.72, 1.66])] + [dm_(90, 1.3, .5), dm_(91, 1.3, at="2026-12-30T10:00"), dm_(92, 1.3, comp="Διεθνές, Club Friendlies"), dm_(93, 1.3, at="2026-12-31T07:00")]
+d = collect.opened(":memory:"); t_ = lambda h, dd=30: datetime(2026, 12, dd, h, 30)
+daily.make(d, DM, t_(7)); assert d.execute("select count(*) from daily").fetchone()[0] == 0      # πριν τις 8 τίποτα
+daily.make(d, DM, t_(9)); X_ = daily.export(d, t_(9))["days"][0]; ids_ = [l["id"] for s in X_["slips"] for l in s["legs"]]
+assert [s["risk"] for s in X_["slips"]] == ["low", "mid", "high"] and len(ids_) == len(set(ids_)) and not {90, 91, 92, 93} & set(ids_)      # μεγάλη διαφωνία, έχει αρχίσει, φιλικό, άλλη μέρα
+for s in X_["slips"]:
+    lim = daily.RISK[s["risk"]]; assert lim[2][0] <= s["odd"] <= lim[2][1] and lim[0][0] <= len(s["legs"]) <= lim[0][1] and s["p"] * s["odd"] < 1.02 and s["res"] is None
+daily.make(d, DM[:3], t_(15)); assert daily.export(d, t_(15))["days"][0]["slips"][0]["legs"] == X_["slips"][0]["legs"]      # δεν ξαναγράφεται
+L_ = X_["slips"][0]["legs"]
+for l in L_: d.execute("insert into games values(?,2,?,1,1,'Α',90,2,'Β',80)", (l["id"], l["at"]))
+E_ = daily.export(d, t_(23)); assert E_["days"][0]["slips"][0]["res"] == "won" and E_["total"]["low"]["won"] == 1 and near(E_["total"]["low"]["money"], X_["slips"][0]["odd"] - 1, .02)
+d.execute("update games set hs=70 where id=?", (L_[0]["id"],)); assert daily.export(d, t_(23))["days"][0]["slips"][0]["res"] == "lost" and daily.export(d, t_(23))["total"]["low"]["money"] == -1
+d.execute("delete from games where id=?", (L_[0]["id"],)); assert daily.export(d, t_(23))["days"][0]["slips"][0]["res"] is None and daily.export(d, datetime(2027, 1, 4, 9))["days"][0]["slips"][0]["res"] == "won"      # δεν έγινε: μετράει 1,00
+assert daily.won({"type": 14, "o": {"num": 1}}, 1, 1) == 1 and daily.won({"type": 14, "o": {"num": 2}}, 1, 1) == 0
 print("ΟΛΑ ΣΩΣΤΑ")

@@ -4,7 +4,7 @@
 import json, os, sqlite3, sys, time, urllib.parse, urllib.request
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
-import books, model, referee, track
+import books, daily, model, referee, track
 
 ATH, BASE = ZoneInfo("Europe/Athens"), "https://webws.365scores.com/web/"
 DEEP, BACK_DAYS, HISTORY = int(os.environ.get("DEEP", 100)), int(os.environ.get("BACK_DAYS", 30)), 365
@@ -64,6 +64,7 @@ def opened(path):
     create table if not exists logs(game int, player int, team int, name text, st int, mins real, a real, b real, c real, d real, primary key(game, player)) without rowid;
     create index if not exists l_t on logs(team);
     create table if not exists refs(game integer primary key, ref int, name text, y1 int, y2 int, r1 int, r2 int, f1 int, f2 int, pen int);
+    create table if not exists daily(day text primary key, at text, data text);
     create table if not exists logged(game integer primary key);
     create table if not exists meta(k text primary key, v text, at text);
     create table if not exists radar(id text primary key, game int);""")
@@ -298,6 +299,7 @@ def main(out):
             m["table"] = [r for r in m["table"] if r["team"] in (m["home"]["id"], m["away"]["id"])]; m.pop("dest")
             dump(f"{out}/m/{m['id']}.json", m); done.add(m["id"])
     db.commit()
+    daily.make(db, ready, now); db.commit(); dump(out + "/daily.json", daily.export(db, now))
     dump(out + "/track.json", track.summary(db)); dump(out + "/gaps.json", track.gaps(ready))
     live = {g["id"] for g in index}
     for f in os.listdir(out + "/m"):

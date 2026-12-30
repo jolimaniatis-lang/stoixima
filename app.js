@@ -21,7 +21,7 @@ const long = s => { const n = Math.max(...String(s).split(/[\s-]+/).map(w => w.l
 const MARK = `<svg class="mark" viewBox="0 0 26 32" aria-hidden="true"><path d="M13.500 1H25l-5.300 30H8.700l3.500-19.700L3 15.600 4.500 7z"/></svg>`;
 const flag = (s, sp) => FLAGS.has(s) ? `<img class="fl" src="flags/${s}.svg" alt="" width="22" height="22" loading="lazy">` : `<span class="fl ic">${ico(sp)}</span>`;
 const plain = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/ς/g, "σ");
-let ix, M, tab = "an", day, seq = 0, PK = {}, topY = {}, etab = "g", pstat = "", GP = [], TK = null;
+let ix, M, tab = "an", day, seq = 0, PK = {}, topY = {}, etab = "g", pstat = "", GP = [], TK = null, DAY = null;
 let st = Object.assign({ sport: 0, slip: [] }, store.get()); if (!Array.isArray(st.slip)) st.slip = []; if (!Array.isArray(st.bets)) st.bets = []; if (!st.fav || typeof st.fav !== "object") st.fav = {};
 
 /* ---------- επιλογές και δελτίο ---------- */
@@ -83,7 +83,7 @@ function home() {
     const F = deep.filter(g => g.sport === 1), B = deep.filter(g => g.sport === 2), mix = []; for (let i = 0; i < Math.max(F.length, B.length); i++) mix.push(...[F[i], B[i]].filter(Boolean));
     const top = mix.slice(0, 6), rest = deep.filter(g => !top.includes(g)).slice(0, 14).sort((a, b) => a.at < b.at ? -1 : 1);
     const mine = ix.games.filter(g => (st.fav[g.hi] || st.fav[g.ai]) && over(g) !== 2).slice(0, 8), any = Object.keys(st.fav).length;
-    body = `${mine.length ? `<h2>Οι ομάδες σου</h2>${byDay(mine)}` : ""}${top.length ? `<h2>Κορυφαίοι αγώνες</h2><div class="car">${top.map(hero).join("")}</div>` : ""}
+    body = `${dayCard(DAY)}${mine.length ? `<h2>Οι ομάδες σου</h2>${byDay(mine)}` : ""}${top.length ? `<h2>Κορυφαίοι αγώνες</h2><div class="car">${top.map(hero).join("")}</div>` : ""}
     <h2>Δημοφιλείς διοργανώσεις</h2><div class="car chips">${compList(up.filter(g => g.deep)).slice(0, 12).map(({ g, n }) => `<button data-c="${+g.ci}">${flag(g.cs, g.sport)}<span><small>${esc(g.sn)}</small>${esc(g.comp)}</span></button>`).join("") || `<p class="lead">Καμία για αυτή την ημέρα.</p>`}</div>
     ${rest.length ? `<h2>Επόμενοι αγώνες</h2>${pan(rest.map(g => card(g, true)).join(""))}` : ""}${top.length ? "" : `<p class="empty">Δεν μένουν άλλοι αγώνες με ανάλυση για αυτή την ημέρα. Δες την επόμενη.</p>`}${any ? "" : `<button class="btn ghost" data-go="s">${ico("star")}Διάλεξε τις ομάδες σου</button>`}`;
   } else {
@@ -306,7 +306,7 @@ function stats(m) {
 const fail = t => { $.innerHTML = `${bar("Άσος")}<main><p class="empty">${t}</p><button class="btn" data-go="">Πίσω στους αγώνες</button></main>`; };
 const here = () => location.hash.slice(1);
 function nav() {
-  const h = here(), a = h === "d" || h === "b" ? "d" : h === "t" ? "t" : h === "s" || h[0] === "c" ? "s" : "", n = st.slip.length;
+  const h = here(), a = h === "d" || h === "b" || h === "n" ? "d" : h === "t" ? "t" : h === "s" || h[0] === "c" ? "s" : "", n = st.slip.length;
   NAV.innerHTML = [["", "home", "Αρχική"], ["s", "cup", "Διοργανώσεις"], ["t", "est", "Εκτιμήσεις"], ["d", "slip", "Δελτίο"]].map(([k, i, t]) => `<button data-go="${k}"${a === k && h[0] !== "m" ? ' aria-current="page"' : ""}><span>${ico(i)}${k === "d" && n ? `<em>${n}</em>` : ""}</span>${t}</button>`).join("");
 }
 let shown = null;
@@ -318,8 +318,9 @@ async function route() {
     if (id) { const m = await load(`m/${id}.json`); if (me !== seq) return; PK = {}; tab = "od"; match(m); }
     else if (h === "d") await slip(me);
     else if (h === "b") bets();
+    else if (h === "n") await daily(me);
     else if (h === "t") { const [a, b, c] = await Promise.all([load("index.json"), load("gaps.json").catch(() => []), load("track.json").catch(() => null)]); if (me !== seq) return; ix = a; GP = b; TK = c; PK = {}; est(); }
-    else { ix = await load("index.json"); if (me !== seq) return; PK = {}; ci ? comp(+ci) : h === "s" ? search() : home(); }
+    else { [ix, DAY] = await Promise.all([load("index.json"), load("daily.json").catch(() => null)]); if (me !== seq) return; PK = {}; ci ? comp(+ci) : h === "s" ? search() : home(); }
     if (me === seq) { shown = h; scrollTo(0, id || h === "d" ? 0 : topY[h] || 0); }
   } catch { if (me === seq) { shown = h; fail(/^m/.test(h) ? "Η ανάλυση αυτού του αγώνα δεν είναι διαθέσιμη." : "Δεν φόρτωσαν οι αγώνες. Έλεγξε τη σύνδεσή σου."); } }
 }

@@ -57,7 +57,7 @@ async function readBet(src) {      // αρχεία εικόνας ή κείμε�
 }
 
 /* ---------- έλεγχος πριν την αποθήκευση ---------- */
-const slipTabs = h => `<nav class="tabs" aria-label="Δελτίο">${[["d", "Σύγκριση τιμών"], ["b", "Παιγμένα"]].map(([k, t]) => `<button data-go="${k}" aria-selected="${h === k}" ${h === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</nav>`;
+const slipTabs = h => `<nav class="tabs" aria-label="Δελτίο">${[["n", "Της ημέρας"], ["d", "Σύγκριση"], ["b", "Παιγμένα"]].map(([k, t]) => `<button data-go="${k}" aria-selected="${h === k}" ${h === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</nav>`;
 const opt = (v, t, s) => `<option value="${esc(v)}" ${String(v) === String(s) ? "selected" : ""}>${esc(t)}</option>`;
 const kindOf = l => l.k === "ou" ? "ou:" + l.stat.join("+") : l.k;
 function form(x, i) {
@@ -141,9 +141,37 @@ function saveBet(legs) {
   const id = Date.now(); st.bets.unshift({ id, at: new Date().toISOString(), legs: legs.map(({ g, l }) => ({ g: { id: g.id, sport: g.sport, at: g.at, h: g.h, a: g.a, hc: g.hc, ac: g.ac }, l })) }); st.bets = st.bets.slice(0, 60); store.set();
 }
 function playSlip() {      // από το δελτίο σύγκρισης στα παιγμένα
-  saveBet(st.slip.map(x => { const g = { id: x.id, sport: x.sport, at: x.at, h: x.h, a: x.a, hc: x.hc, ac: x.ac }, t = x.k.split("|")[1], l = Bets.legs(t[0] === "p" && t !== "pΣκοράρει" ? `${x.pick} ${x.market}` : t === "35" ? `Χάντικαπ ${x.pick}` : t[0] === "p" ? x.pick : `${x.market} ${x.pick}`, g)[0]; if (l) delete l.sure; return { g, l: l ? { ...l, raw: `${x.market}: ${x.pick}` } : { k: "x", raw: `${x.market}: ${x.pick}` } }; }));
+  saveBet(st.slip.map(x => legFrom(x, x.k.split("|")[1])));
   st.slip = []; store.set(); location.hash = "b";
 }
+function legFrom(x, t) {      // επιλογή της εφαρμογής -> επιλογή προς παρακολούθηση
+  const g = { id: x.id, sport: x.sport, at: x.at, h: x.h, a: x.a, hc: x.hc, ac: x.ac }, l = Bets.legs(t[0] === "p" && t !== "pΣκοράρει" ? `${x.pick} ${x.market}` : t === "35" ? `Χάντικαπ ${x.pick}` : t[0] === "p" ? x.pick : `${x.market} ${x.pick}`, g)[0]; if (l) delete l.sure;
+  return { g, l: l ? { ...l, raw: `${x.market}: ${x.pick}` } : { k: "x", raw: `${x.market}: ${x.pick}` } };
+}
+
+/* ---------- δελτίο ημέρας ---------- */
+const RK = { low: ["Χαμηλό ρίσκο", "Χαμηλό"], mid: ["Μέτριο ρίσκο", "Μέτριο"], high: ["Υψηλό ρίσκο", "Υψηλό"] };
+const dayPick = l => optName(l.o, l, { sport: l.sport, home: { name: l.h }, away: { name: l.a } });
+const chance = p => p >= .15 ? `περίπου ${Math.round(p * 10)} στις 10 φορές` : `περίπου 1 στις ${Math.round(1 / p)} φορές`;
+const mark = y => `<span class="yn ${y === 1 ? "y" : y === 0 ? "n" : ""}" role="img" aria-label="${y === 1 ? "Βγήκε" : y === 0 ? "Δεν βγήκε" : "Σε αναμονή"}">${ico(y === 1 ? "yes" : y === 0 ? "del" : "clock")}</span>`;
+const resOf = s => s.res === "won" ? 1 : s.res === "lost" ? 0 : null;
+function daySlip(s, i) {
+  const r = resOf(s), gone = s.legs.some(l => l.at <= nowAth());
+  return `<article class="bet ds ${s.risk}"><header><span><b>${RK[s.risk][0]}</b><small>${s.legs.length} επιλογές στη ${esc(s.book)}</small></span><strong>${n2(s.odd)}</strong></header>
+  <p class="dc">Βγαίνει ${chance(s.p)}.${r === 1 ? ' <b class="dn">Κερδήθηκε</b>' : r === 0 ? ' <b class="up">Χάθηκε</b>' : ""}</p>
+  ${s.legs.map(l => `<div class="lr">${"y" in l ? mark(l.y) : `<span class="ic">${ico(l.sport)}</span>`}<div><b>${esc(dayPick(l))}</b><span>${esc(l.name)}</span><button class="lnk" data-m="${+l.id}">${esc(l.h)} - ${esc(l.a)}</button><span>${esc(l.comp)}. ${l.score ? `Τελικό ${+l.score[0]}-${+l.score[1]}` : at(l.at)}</span><details><summary>Γιατί</summary><ul>${l.why.map(w => `<li>${esc(w)}</li>`).join("")}${l.but.map(w => `<li class="ct">Κατά: ${esc(w)}</li>`).join("")}</ul></details></div><strong>${n2(l.odd)}</strong></div>`).join("")}
+  ${r === null ? `<div class="da"><button class="btn wide" data-dplay="${i}">Το έπαιξα, παρακολούθησέ το</button>${gone ? `<p class="fine">Κάποιος αγώνας έχει ήδη αρχίσει.</p>` : ""}</div>` : ""}</article>`;
+}
+function drawDay() {
+  const D = bt.day, now = nowAth().slice(0, 10), d0 = D?.days?.[0], cur = d0 && (d0.day === now || d0.slips.some(s => !s.res)) ? d0 : null, old = (D?.days || []).filter(d => d !== cur), T = Object.entries(D?.total || {}).filter(([, t]) => t.n);
+  $.innerHTML = `${bar("Δελτίο")}${slipTabs("n")}<main>${cur && cur.day !== now || !cur ? `<p class="lead">${D ? "Τα σημερινά δελτία βγαίνουν μετά τις 8 το πρωί, μόλις ανανεωθούν οι τιμές." : "Δεν μπόρεσα να φέρω τα δελτία. Δοκίμασε ξανά σε λίγο."}</p>` : ""}
+  ${cur ? `<h2>${cur.day === now ? "Τα δελτία της ημέρας" : `Δελτία ${dm(cur.day)}`}</h2><p class="lead">Βγήκαν ${when(cur.at)} και δεν αλλάζουν. Οι τιμές μπορεί να έχουν κουνηθεί, δες τες στην εταιρεία.</p>${cur.slips.map(daySlip).join("")}` : ""}
+  ${T.length ? `<h2>Πώς πάνε μέχρι τώρα</h2><div class="tot">${Object.keys(RK).map(k => { const t = D.total[k]; return `<div><span>${RK[k][1]}</span><b>${t.won}/${t.n}</b><small>${t.n ? `${t.money > 0 ? "+" : ""}${c1(t.money)}€ με 1€ τη φορά` : "Κανένα ακόμη"}</small></div>`; }).join("")}</div>` : ""}
+  ${old.length ? `<h3>Προηγούμενες ημέρες</h3><div class="rows">${old.map(d => `<div class="cr od"><b>${dm(d.day)}</b>${d.slips.map(s => `<span>${mark(resOf(s))}<small>${RK[s.risk][1]} ${n2(s.odd)}</small></span>`).join("")}</div>`).join("")}</div>` : ""}
+  <p class="fine">Διαλέγονται αυτόματα από τις τιμές των τριών εταιρειών και τα στοιχεία της βάσης, μία επιλογή ανά αγώνα. Δεν υπάρχει σίγουρο δελτίο, και το χαμηλό ρίσκο χάνει συχνά. Παίξε μόνο όσα αντέχεις να χάσεις.</p></main>`;
+}
+async function daily(me) { bt.day = await load("daily.json").catch(() => null); if (me === seq) drawDay(); }
+const dayCard = D => { const d = D?.days?.[0]; return d && d.day === nowAth().slice(0, 10) ? `<h2>Δελτίο ημέρας</h2><div class="dcs">${d.slips.map(s => `<button data-go="n"><span>${RK[s.risk][0]}</span><b>${n2(s.odd)}</b><small>${s.res === "won" ? "Κερδήθηκε" : s.res === "lost" ? "Χάθηκε" : `${s.legs.length} επιλογές`}</small></button>`).join("")}</div>` : ""; };
 const blank = g => ({ g, l: { k: g ? "res" : "x", side: 1, raw: "", ask: g ? undefined : 1 } });
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset, D = bt.draft;
@@ -158,6 +186,7 @@ document.addEventListener("click", e => {
   else if (d.bgame) { const x = D[bt.edit], g = bt.G.find(y => y.id === +d.bgame); if (g) { D[bt.edit] = x.l.ask || x.g?.sport !== g.sport ? blank(g) : { g, l: x.l }; delete D[bt.edit].l.ask; drawBets(); $.querySelector('[data-f="kind"]').focus(); } }
   else if ("bsave" in d) { saveBet(D); bt.draft = null; drawBets(); scrollTo(0, 0); tickBets(); }
   else if ("bplay" in d) playSlip();
+  else if (d.dplay) { saveBet(bt.day.days[0].slips[+d.dplay].legs.map(l => legFrom({ ...l, market: l.name, pick: dayPick(l) }, String(l.type)))); location.hash = "b"; }
 });
 document.addEventListener("change", e => {
   if (e.target.id === "shot") { const f = [...e.target.files].slice(0, 6); if (f.length) readBet(f); return; }
