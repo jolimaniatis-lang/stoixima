@@ -4,7 +4,7 @@
 import json, os, sqlite3, sys, time, urllib.parse, urllib.request
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
-import books, model, track
+import books, model, referee, track
 
 ATH, BASE = ZoneInfo("Europe/Athens"), "https://webws.365scores.com/web/"
 DEEP, BACK_DAYS, HISTORY = int(os.environ.get("DEEP", 100)), int(os.environ.get("BACK_DAYS", 30)), 365
@@ -63,6 +63,7 @@ def opened(path):
     create table if not exists props(game int primary key, at text, data text);
     create table if not exists logs(game int, player int, team int, name text, st int, mins real, a real, b real, c real, d real, primary key(game, player)) without rowid;
     create index if not exists l_t on logs(team);
+    create table if not exists refs(game integer primary key, ref int, name text, y1 int, y2 int, r1 int, r2 int, f1 int, f2 int, pen int);
     create table if not exists logged(game integer primary key);
     create table if not exists meta(k text primary key, v text, at text);
     create table if not exists radar(id text primary key, game int);""")
@@ -139,6 +140,7 @@ def log(db, gid, sport):
             st = {x.get("type"): x.get("value") for x in p.get("stats") or []}
             v = [val(st, t) for t in ((1, 2, 17, 18, 9) if sport == 2 else (30, 27, 26, 3, -1))]
             db.execute("insert or replace into logs values(?,?,?,?,?,?,?,?,?,?)", (gid, p["id"], game[s]["id"], names[p["id"]], p["status"], *v))
+    if sport == 1: referee.save(db, gid, game)
     db.execute("insert or ignore into logged values(?)", (gid,))
 
 def detail(db, g, now, tables):
@@ -160,7 +162,7 @@ def detail(db, g, now, tables):
     return {"id": gid, "sport": sp, "at": g["startTime"][:16], "comp": g["competitionId"], "compName": ", ".join((game.get("competitionDisplayName") or g["competitionDisplayName"]).split(", ")[:-1] + [COMP[g["competitionId"]]]) if g["competitionId"] in COMP else game.get("competitionDisplayName") or g["competitionDisplayName"], "venue": (game.get("venue") or {}).get("name"),
             "home": {"id": h["id"], "name": h["name"], "colors": colors(h)}, "away": {"id": a["id"], "name": a["name"], "colors": colors(a)}, "lines": ls, "missing": miss, "leaders": leaders(game), "table": table, "dest": dest,
             "h2h": [r[:1] + r[2:] for r in map(row, h2h.get("h2hGames") or []) if r],
-            "rank": rank(game), "stats": [[k, v, cols["a"][k]] for k, v in cols["h"].items() if k in cols["a"]], "book": "365Scores", "updated": now}
+            "official": next(({"id": x["id"], "name": x["name"]} for x in game.get("officials") or [] if x.get("id") and x.get("name")), None) if sp == 1 else None, "rank": rank(game), "stats": [[k, v, cols["a"][k]] for k, v in cols["h"].items() if k in cols["a"]], "book": "365Scores", "updated": now}
 
 def rank(game):
     """Παγκόσμια κατάταξη των δύο παικτών (τένις), αν είναι στην ίδια λίστα."""
@@ -254,6 +256,19 @@ def main(out):
         if late(22): errors.append("όριο χρόνου στις συνθέσεις"); break
         try: log(db, gid, want_logs[c])
         except Exception as e: errors.append(f"σύνθεση {gid}: {type(e).__name__} {str(e)[:60]}")
+    # διαιτητές: όλη η χρονιά, στις κορυφαίες διοργανώσεις και όπου έχει ήδη οριστεί διαιτητής σε επόμενο αγώνα
+    comps = {c for c in TOP if c not in (569, 103, 14, 19, 27, 38)} | {c for c, s in want_logs.items() if s == 1} | {m["comp"] for m in deep if m.get("official")}
+    old_refs = db.execute(f"select id from games where sport=1 and comp in ({','.join(map(str, comps))}) and at>? and id not in (select game from refs) order by at desc limit ?", ((now - timedelta(HISTORY)).isoformat()[:16], int(os.environ.get("LOGS", 700)))).fetchall()
+    for (gid,) in old_refs:
+        if late(24): errors.append("όριο χρόνου στους διαιτητές"); break
+        try: referee.save(db, gid, get("game/", gameId=gid)["game"])
+        except Exception as e: errors.append(f"διαιτητής {gid}: {type(e).__name__} {str(e)[:60]}")
+    book = referee.Book(db)
+    for m in deep:
+        o = m.pop("official", None)
+        if o: m["ref"] = book.match(o, m["at"], m["home"]["id"], m["away"]["id"])
+    dump(out + "/refs.json", book.all())
+    print("διαιτητές:", len(book.by), "αγώνες:", sum(map(len, book.by.values())), "ορισμένοι σήμερα:", sum("ref" in m for m in deep), "από", sum(m["sport"] == 1 for m in deep), "έλεγχος:", referee.check(db))
     db.execute("delete from logs where game in (select id from games where at<?)", ((now - timedelta(200)).isoformat()[:16],))
     db.commit()
     # έλεγχοι σε παλιούς αγώνες, μία φορά την εβδομάδα (ή κάθε φορά όσο μαζεύονται ακόμη οι συνθέσεις)

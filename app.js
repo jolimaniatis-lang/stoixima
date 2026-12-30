@@ -150,6 +150,7 @@ function match(m) {
   ${P ? `<div class="pr" aria-label="Πιθανότητες αγοράς">${P.map((o, i) => `<span class="${i === 0 ? "h" : i === P.length - 1 ? "a" : "d"}" style="flex-grow:${(o.market * 100).toFixed(1)}"><small>${lab[i]}</small><b>${pc(o.market)}</b><i></i></span>`).join("")}</div>` : ""}</div></header>
   <nav class="tabs" role="tablist">${tabsOf(m).map(([k, t]) => `<button role="tab" id="t-${k}" data-tab="${k}" aria-controls="panel" aria-selected="${k === tab}">${t}</button>`).join("")}</nav>
   <main id="panel" role="tabpanel" aria-labelledby="t-${tab}">${panel()}</main>`;
+  findRef(m);
 }
 const panel = () => ({ an, od, pl, ab, st: stats })[tab](M);
 // παίκτες: κάθε αγορά γίνεται κανονική γραμμή, ώστε να μπαίνει και στο δελτίο
@@ -190,6 +191,7 @@ function detail(k) {
   <div class="est"><span>Αγορά</span><i><u class="m" style="width:${o.market * 100}%"></u></i><b>${pc(o.market)}</b>${o.own == null ? "" : `<span>Εμείς</span><i><u class="w" style="width:${o.own * 100}%"></u></i><b>${pc(o.own)}</b>`}</div>
   ${ul("Υπέρ", o.pro, "dn") + ul("Κατά", o.con, "up") || `<p class="lead">Δεν υπάρχουν στοιχεία υπέρ ή κατά για αυτή την επιλογή.</p>`}
   ${Math.abs(d) >= .04 ? `<p class="lead">Τα σκορ της βάσης τη δείχνουν ${d > 0 ? "πιθανότερη" : "λιγότερο πιθανή"} απ' ό,τι η απόδοση. ${m.adj || m.sport === 3 ? "Συνήθως έχει δίκιο η αγορά." : "Κοίτα πρώτα ποιοι λείπουν."}</p>` : ""}
+  ${refSays(m, l.type) ? `<h4>Διαιτητής</h4><p class="lead">${esc(refSays(m, l.type))}</p>` : ""}
   ${chart(o)}
   ${o.open && o.open !== o.odd ? `<p class="lead">Η ενδεικτική τιμή άνοιξε στο ${n2(o.open)}, τώρα ${n2(o.odd)}.</p>` : ""}
   <button class="btn${on ? " ghost" : ""}" data-add="${esc(k)}">${ico(on ? "del" : "plus")}${on ? "Βγάλ' το από το δελτίο" : "Βάλ' το στο δελτίο"}</button></div>`;
@@ -220,6 +222,33 @@ function optName(o, l, m) {
 const FAV = m => ({ h: m.home.name, a: m.away.name });
 const pills = rs => `<span class="pills">${rs.map(r => `<i class="r${{ "Ν": "w", "Ι": "d", "Η": "l" }[r]}">${r}</i>`).join("")}</span>`;
 
+/* ---------- διαιτητής ---------- */
+const refLow = r => r.n < 5 || !r.avg;
+const refCards = r => `${c1(r.avg.y)} κίτρινες ανά αγώνα${r.base?.y ? `, ${Math.abs(r.avg.y - r.base.y) < .3 ? "όσες και ο μέσος διαιτητής" : `${r.avg.y > r.base.y ? "περισσότερες" : "λιγότερες"} από τον μέσο διαιτητή (${c1(r.base.y)})`}` : ""}`;
+function refSays(m, t) {      // για αγορές με κάρτες και πέναλτι
+  const r = m.ref; if (!r || refLow(r)) return "";
+  if (t === 141) return `Ο ${r.name} δείχνει ${refCards(r)}.`;
+  if (t === 142) return `Ο ${r.name} βγάζει κόκκινη ${r.avg.r > 0 ? `περίπου κάθε ${Math.max(1, Math.round(1 / r.avg.r))} αγώνες` : "σπάνια"}, σε ${r.n} αγώνες.`;
+  if (t === 143) return `Στους αγώνες του ${r.name} δίνονται ${c1(r.avg.p)} πέναλτι κατά μέσο όρο, σε ${r.n} αγώνες.`;
+  return "";
+}
+function refBox(m) {
+  if (m.sport !== 1) return ""; const r = m.ref; if (!r) return `<div id="ref"><h2>Διαιτητής</h2><p class="lead">Δεν έχει ανακοινωθεί ακόμη.</p></div>`;
+  const row = (t, k, f = c1) => r.avg[k] == null ? "" : `<tr><td>${t}</td><td>${f(r.avg[k])}</td><td>${r.base?.[k] == null ? "-" : f(r.base[k])}</td></tr>`, T = (r.teams || []).map((t, i) => [t, i ? m.away.name : m.home.name]);
+  const v = refLow(r) || r.base?.y == null || r.n < 8 ? "" : r.avg.y - r.base.y >= .5 ? "Αυστηρός" : r.avg.y - r.base.y <= -.5 ? "Χαλαρός" : "Στον μέσο όρο";
+  return `<div id="ref"><h2>Διαιτητής</h2><p class="lead"><b>${esc(r.name)}</b>${v ? `. ${v} στις κάρτες.` : ""} ${refLow(r) ? `${r.n ? `Έχουμε μόνο ${r.n === 1 ? "1 αγώνα" : r.n + " αγώνες"} του` : "Δεν έχουμε αγώνες του"} στη βάση, λίγα για συμπέρασμα.` : `Από ${r.n} αγώνες του τελευταίου χρόνου.`}</p>
+  ${refLow(r) ? "" : `<table class="rf"><thead><tr><th>Ανά αγώνα</th><th>Αυτός</th><th>Μέσος</th></tr></thead><tbody>${row("Κίτρινες", "y")}${row("Κόκκινες", "r", x => x.toFixed(2).replace(".", ","))}${row("Φάουλ", "f")}${row("Πέναλτι", "p", x => x.toFixed(2).replace(".", ","))}${row("Νίκες γηπεδούχων", "h", pc)}</tbody></table>`}
+  ${T.map(([t, n]) => t.n ? `<p class="fine">Με ${esc(n)} σε ${t.n === 1 ? "1 αγώνα" : t.n + " αγώνες"}: ${[[t.w, "νίκη", "νίκες"], [t.d, "ισοπαλία", "ισοπαλίες"], [t.l, "ήττα", "ήττες"]].filter(x => x[0]).map(x => `${x[0]} ${x[0] === 1 ? x[1] : x[2]}`).join(", ")}.</p>` : "").join("")}
+  ${T.length && T.every(([t]) => t.y != null) ? `<p class="fine">Κίτρινες που παίρνουν οι ομάδες στους τελευταίους αγώνες τους: ${T.map(([t, n]) => `${esc(n)} ${c1(t.y)}`).join(", ")}.</p>` : ""}</div>`;
+}
+async function findRef(m) {      // αν ορίστηκε μετά την τελευταία ενημέρωση της βάσης
+  if (m.sport !== 1 || m.ref) return;
+  try {
+    const [g, R] = await Promise.all([bget("game/", `gameId=${m.id}`), load("refs.json").catch(() => ({}))]), o = (g.game.officials || []).find(x => x.id && x.name); if (!o) return;
+    m.ref = { n: 0, ...R[o.id], name: o.name }; const e = document.getElementById("ref"); if (M === m && e) e.outerHTML = refBox(m);
+  } catch { }
+}
+
 function an(m) {
   const c = s => m.facts.filter(f => f.side === s).length, H = c("h"), A = c("a"), fav = FAV(m);
   const lines = f => f.kind === "Φόρμα" && m.recent.h.length >= 5 && m.recent.a.length >= 5
@@ -228,6 +257,7 @@ function an(m) {
   return `<h2>Ποιον ευνοούν τα στοιχεία</h2>
   ${H + A ? `<div class="tally" aria-hidden="true">${["h", "n", "a"].map(s => m.facts.filter(f => f.side === s).map(() => `<i class="${s}"></i>`).join("")).join("")}</div><p class="lead">Από τα ${m.facts.length} στοιχεία, ${H || "κανένα"} ${H > 1 ? "ευνοούν" : "ευνοεί"} ${esc(fav.h)} και ${A || "κανένα"} ${esc(fav.a)}.${m.facts.length > H + A ? " Τα υπόλοιπα είναι ουδέτερα." : ""}</p>` : `<p class="lead">Κανένα στοιχείο δεν ξεχωρίζει καθαρά κάποια ομάδα.</p>`}
   <div class="facts">${m.facts.map(f => `<div class="f ${f.side}"><b>${esc(f.kind)}</b>${f.side === "n" ? "" : `<em>${esc(fav[f.side])}</em>`}<div>${lines(f)}</div></div>`).join("")}</div>
+  ${refBox(m)}
   <h2>Η εκτίμησή μας</h2><p class="lead">${m.sport === 3 && m.lines.some(l => l.options[0].own != null) ? `Από τα αποτελέσματα της βάσης, και με ποιους αντιπάλους ήρθαν, δίνουμε ${esc(m.home.name)} <b>${pc(m.lines.find(l => l.options[0].own != null).options[0].own)}</b> και ${esc(m.away.name)} <b>${pc(m.lines.find(l => l.options[0].own != null).options[1].own)}</b>. Δεν υπολογίζει την επιφάνεια του γηπέδου.` : m.expect ? `Από τα σκορ της βάσης περιμένουμε <b>${m.expect.map(x => String(x).replace(".", ",")).join(" - ")}</b> ${m.sport === 1 ? "γκολ" : "πόντους"}. ${m.adj ? "Έχουν υπολογιστεί και οι απουσίες." : "Δεν υπολογίζει τις απουσίες."}` : "Δεν δίνουμε δική μας εκτίμηση εδώ. Χρειάζεται αρκετούς αγώνες των δύο ομάδων και των αντιπάλων τους, σε διοργάνωση όπου βγήκε αξιόπιστη στον έλεγχο."}</p>
   <p class="fine">Επάρκεια στοιχείων: ${esc(m.data.level)}${m.data.gaps.length ? ". Λείπουν ή είναι λίγα: " + esc(m.data.gaps.join(", ")) : ""}. Η ανάλυση βοηθά να κρίνεις, δεν εγγυάται αποτέλεσμα.</p>`;
 }

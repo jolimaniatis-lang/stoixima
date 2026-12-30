@@ -146,4 +146,16 @@ assert books.props(ev) == [("Cameron Boozer", "Πόντοι", 14.5, 1.9, 1.85), 
 d.execute("insert into props values(50,'2026-12-12T14:00',?)", (J.dumps([["Π12", "Πόντοι", 14.5, 1.9, 1.85], ["Π11", "Ασίστ", 4.5, 1.9, 1.85], ["Ξένος", "Πόντοι", 9.5, 1.9, 1.85]]),)); m_ = {"id": 50, "sport": 2, "at": at_, "home": {"id": 1}, "away": {"id": 2}, "missing": [{"name": "Π12", "doubt": False}]}
 books.people(d, m_); assert [(x["p"], x["t"], x["v"]) for x in m_["props"]] == [("Π11", 0, [5] * 10), ("Ξένος", None, [])]      # όποιος λείπει δεν δείχνεται
 assert os.path.exists(out + "/track.json") and os.path.exists(out + "/gaps.json")
+# --- διαιτητές
+import referee
+E_ = lambda k, t, name="", sub="": {"eventType": {"id": k, "name": name, "subTypeName": sub}, "competitorId": t, "statusId": 8}
+fg = {"officials": [{"id": 5, "name": "Chris Kavanagh"}], "homeCompetitor": {"id": 1}, "awayCompetitor": {"id": 2, "lineups": {"members": [{"stats": [{"type": 42, "value": "1"}]}] * 11}}, "events": [E_(2, 1), E_(2, 2), E_(2, 2), E_(3, 1), E_(1, 1, "Γκολ", "Πέναλτι"), E_(1000, 1)]}
+assert referee.parse(fg) == (5, "Chris Kavanagh", 1, 2, 1, 0, None, 11, 1) and referee.parse({**fg, "events": []}) is None and referee.parse({**fg, "officials": []}) is None
+d = collect.opened(":memory:")
+for i in range(60):      # ο 5 δείχνει 6 κίτρινες, οι άλλοι 3
+    rid = 5 if i % 3 == 0 else 7; d.execute("insert into games values(?,1,?,7,1,'Α',?,2,'Β',1)", (i, f"2026-{i//28+9:02d}-{i%28+1:02d}T20:00", i % 3)); d.execute("insert into refs values(?,?,?,?,?,0,0,10,12,0)", (i, rid, "Χ", 3 if rid == 5 else 2, 3 if rid == 5 else 1))
+B_ = referee.Book(d); r_ = B_.match({"id": 5, "name": "Χ Ψ"}, "2026-12-30T20:00", 1, 2)
+assert r_["n"] == 20 and r_["avg"]["y"] == 6 and r_["base"]["y"] == 4 and r_["avg"]["f"] == 22 and r_["teams"][0] == {"n": 20, "w": 0, "d": 0, "l": 20, "y": 2.3}, r_
+assert B_.match({"id": 9, "name": "Νέος"}, "2026-12-30T20:00", 1, 2)["n"] == 0 and set(B_.all()) == {5, 7} and referee.check(d) is None
+assert os.path.exists(out + "/refs.json")
 print("ΟΛΑ ΣΩΣΤΑ")

@@ -1,7 +1,7 @@
 name: collect
 on:
   schedule:
-    - cron: "17 */3 * * *"
+    - cron: "7,27,47 * * * *"      # το GitHub παραλείπει πολλές εκτελέσεις: ζητάμε συχνά, τρέχει μόνο αν πέρασαν 2,5 ώρες
   workflow_dispatch:
     inputs:
       refresh:
@@ -27,10 +27,25 @@ jobs:
       pages: write
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - name: Χρειάζεται ενημέρωση;
+        id: due
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          go=1
+          if [ "${{ github.event_name }}" = schedule ]; then
+            last=$(gh api "repos/$GITHUB_REPOSITORY/commits/data" -q .commit.committer.date 2>/dev/null || echo 1970-01-01T00:00:00Z)
+            rev=$(gh api "repos/$GITHUB_REPOSITORY/commits/data" -q .commit.message 2>/dev/null || true)
+            # πρόσφατα δεδομένα και ίδιος κώδικας: δεν χρειάζεται τίποτα
+            if [ $(( $(date +%s) - $(date -d "$last" +%s) )) -lt 9000 ] && [ "$rev" = "data $GITHUB_SHA" ]; then go=0; fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+      - if: steps.due.outputs.go == '1'
+        uses: actions/checkout@v4
       - name: Έλεγχοι
+        if: steps.due.outputs.go == '1'
         run: python3 tests/test_all.py && node tests/bets.test.js
       - name: Προηγούμενη βάση
+        if: steps.due.outputs.go == '1'
         run: |
           if git ls-remote --exit-code --heads origin data >/dev/null; then
             git fetch -q --depth=1 origin data
@@ -39,26 +54,31 @@ jobs:
           rm -f data/.git
           git worktree prune
       - name: Συλλογή και ανάλυση
+        if: steps.due.outputs.go == '1'
         env:
           JOJAPI_KEY: ${{ secrets.JOJAPI_KEY }}
           REFRESH: ${{ inputs.refresh }}
         run: python3 collect.py data
       - name: Αποθήκευση βάσης
+        if: steps.due.outputs.go == '1'
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cp -r data /tmp/d && cd /tmp/d && git init -q -b data
           git config user.name collect && git config user.email collect@users.noreply.github.com
-          git add -A && git commit -q -m data
+          git add -A && git commit -q -m "data $GITHUB_SHA"
           git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
       - name: Σελίδα
+        if: steps.due.outputs.go == '1'
         run: |
           mkdir site && cp -r index.html app.js theme.js bets.js bets-core.js ocr sw.js manifest.webmanifest icons fonts flags img data site/
           rm -f site/data/base.sqlite
-      - uses: actions/upload-pages-artifact@v3
+      - if: steps.due.outputs.go == '1'
+        uses: actions/upload-pages-artifact@v3
         with: { path: site }
       - name: Δημοσίευση
         id: pub
+        if: steps.due.outputs.go == '1'
         continue-on-error: true
         uses: actions/deploy-pages@v4
       - name: Αναμονή για δεύτερη προσπάθεια

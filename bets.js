@@ -80,9 +80,11 @@ function review() {
 
 /* ---------- πορεία ---------- */
 const PN = { pts: "Πόντοι", reb: "Ριμπάουντ", ast: "Ασίστ", tpm: "Τρίποντα", "pts+reb+ast": "Πόντοι, ριμπάουντ και ασίστ", goals: "Σκοράρει" };
+const refLive = g => { const o = (bt.live[g.id]?.d.officials || []).find(x => x.id && x.name); return o && bt.refs?.[o.id] ? { ...bt.refs[o.id], name: o.name } : null; };
 function prior(l, g) {      // τι ξέραμε πριν από τον αγώνα, από τη βάση
-  const m = bt.pre[g.id]; if (!m) return "";
+  const m = bt.pre[g.id] || { lines: [] };
   if (l.k === "ou" && l.who === "p") { const p = (m.props || []).filter(x => x.s === PN[l.stat.join("+")]).map(x => [Bets.same(l.player, x.p), x]).sort((a, b) => b[0] - a[0])[0]; if (!p || p[0] < .75 || !p[1].v.length) return ""; const v = p[1].v, n = v.filter(y => l.dir > 0 ? y > l.line : y < l.line).length; return `Στους τελευταίους ${v.length} αγώνες του θα έβγαινε ${n === 1 ? "1 φορά" : n + " φορές"}. Μέσος όρος ${c1(v.reduce((a, b) => a + b, 0) / v.length)}.`; }
+  if (l.k === "ou" && (l.stat[0] === "car" || l.stat[0] === "yel")) { const r = m.ref || refLive(g); if (r && !refLow(r)) return `Ο διαιτητής ${esc(r.name)} δείχνει ${refCards(r)}.`; }
   if (l.part) return ""; let o; const L = (t, f = () => 1) => m.lines.find(x => x.type === t && f(x));
   if (l.k === "res") o = L({ 1: 1, 2: 33, 3: 60 }[g.sport])?.options.find(x => x.num === (g.sport === 1 ? { 1: 1, 0: 2, 2: 3 }[l.side] : l.side));
   else if (l.k === "btts") o = L(12)?.options.find(x => x.num === (l.yes ? 1 : 2));
@@ -128,6 +130,7 @@ async function tickBets() {
   const res = await Promise.all(act.map(async g => { try { const [d, s] = await Promise.all([bget("game/", `gameId=${g.id}`), bget("game/stats/", `games=${g.id}`).catch(() => ({}))]); bt.live[g.id] = { d: d.game, s: s.statistics || [] }; return 1; } catch { return 0; } }));
   bt.off = act.length > 0 && !res.some(Boolean);
   await Promise.all(G.filter(g => !(g.id in bt.pre)).map(g => load(`m/${g.id}.json`).then(m => { bt.pre[g.id] = m; }, () => { bt.pre[g.id] = null; })));
+  if (!bt.refs) { bt.refs = {}; load("refs.json").then(r => { bt.refs = r; }, () => { }); }
   let done = false; for (const x of open) { const L = bt.live[x.g.id]; if (L?.d.statusGroup === 4) { x.r = Bets.track(x.l, L.d, L.s); done = true; } } if (done) store.set();
   if (here() !== "b") return; if (!bt.busy && !bt.draft && bt.text === null && !bt.ask) { const y = scrollY; drawBets(); scrollTo(0, y); }
   if (open.length) bt.timer = setTimeout(tickBets, 30000);
