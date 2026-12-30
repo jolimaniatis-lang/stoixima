@@ -52,9 +52,9 @@ function odds3(g) {      // κουτάκια 1 Χ 2 ή νικητής
   return n > 1 && n < 4 ? `<div class="os">${g.odds.map((o, i) => `<span class="o flat"><span>${lab[i]}</span><b>${n2(o)}</b></span>`).join("")}</div>` : "";
 }
 function card(g, showComp) {
-  const ov = over(g), open = g.deep && ov !== 2, T = (n, c, s) => `<span class="tm">${sw(c)}<b>${esc(n)}</b>${ov === 2 && s >= 0 ? `<strong>${+s}</strong>` : ""}</span>`;
+  const ov = over(g), open = ov ? g.sport < 4 : g.deep, T = (n, c, s) => `<span class="tm">${sw(c)}<b>${esc(n)}</b>${ov === 2 && s >= 0 ? `<strong>${+s}</strong>` : ""}</span>`;
   const inner = `${showComp ? `<span class="cp">${flag(g.cs, g.sport)}${esc(place(g))}</span>` : ""}<span class="t">${ov === 2 ? "Τέλος" : ov ? "Ξεκίνησε" : hm(g.at)}</span><span class="tms">${T(g.h, g.hc, g.hs)}${T(g.a, g.ac, g.as)}</span>${open ? ico("go", "go") : ""}`;
-  const top = open ? `<button class="hit" data-m="${+g.id}" aria-label="Ανάλυση: ${esc(g.h)}, ${esc(g.a)}">${inner}</button>` : `<div class="hit">${inner}</div>`;
+  const top = open ? `<button class="hit" data-${ov ? "live" : "m"}="${+g.id}" aria-label="${ov ? "Στατιστικά" : "Ανάλυση"}: ${esc(g.h)}, ${esc(g.a)}">${inner}</button>` : `<div class="hit">${inner}</div>`;
   if (g.sport === 2 && !ov && g.ml?.length > 1) {
     const m = gm(g), cell = (l, i) => { if (!l) return `<span class="o flat"></span>`; const o = l.options[i]; return box(m, l, o, l.type === 33 ? "" : l.type === 35 ? (o.lead > 0 ? "+" : "") + String(o.lead).replace(".", ",") : o.name.replace(/^Πάνω από/, "Πάνω").replace(/^Κάτω από/, "Κάτω")); };
     const by = t => g.ml.find(l => l.type === t), L = [by(33), by(35), by(34)];
@@ -147,7 +147,7 @@ function match(m) {
   const w = m.lines.find(l => l.type === 1 || l.type === 33 || l.type === 60), P = w && w.options, lab = P && P.length === 3 ? ["1", "Χ", "2"] : ["1", "2"];
   $.innerHTML = `<header class="top mt">${field(m.sport)}<div class="in"><button class="back" data-back aria-label="Πίσω">${ico("back")}</button><p class="cn">${esc(m.compName)}</p>
   <h1 class="duo"><span><span class="sf">${sw(m.home.colors)}${m.sport === 3 ? "" : star(m.home.id, m.home.name)}</span><b${long(m.home.name)}>${caps(m.home.name)}</b></span><span class="hr">${hm(m.at)}<small>${dayName(m.at.slice(0, 10))}</small></span><span><span class="sf">${m.sport === 3 ? "" : star(m.away.id, m.away.name)}${sw(m.away.colors)}</span><b${long(m.away.name)}>${caps(m.away.name)}</b></span></h1>
-  ${P ? `<div class="pr" aria-label="Πιθανότητες αγοράς">${P.map((o, i) => `<span class="${i === 0 ? "h" : i === P.length - 1 ? "a" : "d"}" style="flex-grow:${(o.market * 100).toFixed(1)}"><small>${lab[i]}</small><b>${pc(o.market)}</b><i></i></span>`).join("")}</div>` : ""}</div></header>
+  ${P ? `<div class="pr" aria-label="Πιθανότητες αγοράς">${P.map((o, i) => `<span class="${i === 0 ? "h" : i === P.length - 1 ? "a" : "d"}" style="flex-grow:${(o.market * 100).toFixed(1)}"><small>${lab[i]}</small><b>${pc(o.market)}</b><i></i></span>`).join("")}</div>` : ""}${m.at <= nowAth() ? `<button class="btn wide golive" data-live="${+m.id}">Σκορ και στατιστικά παικτών</button>` : ""}</div></header>
   <nav class="tabs" role="tablist">${tabsOf(m).map(([k, t]) => `<button role="tab" id="t-${k}" data-tab="${k}" aria-controls="panel" aria-selected="${k === tab}">${t}</button>`).join("")}</nav>
   <main id="panel" role="tabpanel" aria-labelledby="t-${tab}">${panel()}</main>`;
   findRef(m);
@@ -308,21 +308,22 @@ const fail = t => { $.innerHTML = `${bar("Άσος")}<main><p class="empty">${t}
 const here = () => location.hash.slice(1);
 function nav() {
   const h = here(), a = h === "d" || h === "b" || h === "n" ? "d" : h === "t" ? "t" : h === "s" || h[0] === "c" ? "s" : "", n = st.slip.length;
-  NAV.innerHTML = [["", "home", "Αρχική"], ["s", "cup", "Διοργανώσεις"], ["t", "est", "Εκτιμήσεις"], ["d", "slip", "Δελτίο"]].map(([k, i, t]) => `<button data-go="${k}"${a === k && h[0] !== "m" ? ' aria-current="page"' : ""}><span>${ico(i)}${k === "d" && n ? `<em>${n}</em>` : ""}</span>${t}</button>`).join("");
+  NAV.innerHTML = [["", "home", "Αρχική"], ["s", "cup", "Διοργανώσεις"], ["t", "est", "Εκτιμήσεις"], ["d", "slip", "Δελτίο"]].map(([k, i, t]) => `<button data-go="${k}"${a === k && h[0] !== "m" && h[0] !== "l" ? ' aria-current="page"' : ""}><span>${ico(i)}${k === "d" && n ? `<em>${n}</em>` : ""}</span>${t}</button>`).join("");
 }
 let shown = null;
 async function route() {
   const me = ++seq, h = here(); if (shown !== null && shown !== h) topY[shown] = lastY;
   nav();
   try {
-    const id = /^m(\d+)$/.exec(h)?.[1], ci = /^c(\d+)$/.exec(h)?.[1];
+    const id = /^m(\d+)$/.exec(h)?.[1], ci = /^c(\d+)$/.exec(h)?.[1], li = /^l(\d+)$/.exec(h)?.[1];
     if (id) { const m = await load(`m/${id}.json`); if (me !== seq) return; PK = {}; tab = "od"; match(m); }
+    else if (li) await live(+li, me);
     else if (h === "d") await slip(me);
     else if (h === "b") bets();
     else if (h === "n") await daily(me);
     else if (h === "t") { const [a, b, c] = await Promise.all([load("index.json"), load("gaps.json").catch(() => []), load("track.json").catch(() => null)]); if (me !== seq) return; ix = a; GP = b; TK = c; PK = {}; est(); }
     else { [ix, DAY] = await Promise.all([load("index.json"), load("daily.json").catch(() => null)]); if (me !== seq) return; PK = {}; ci ? comp(+ci) : h === "s" ? search() : home(); }
-    if (me === seq) { shown = h; scrollTo(0, id || h === "d" ? 0 : topY[h] || 0); }
+    if (me === seq) { shown = h; scrollTo(0, id || li || h === "d" ? 0 : topY[h] || 0); }
   } catch { if (me === seq) { shown = h; fail(/^m/.test(h) ? "Η ανάλυση αυτού του αγώνα δεν είναι διαθέσιμη." : "Δεν φόρτωσαν οι αγώνες. Έλεγξε τη σύνδεσή σου."); } }
 }
 let lastY = 0; addEventListener("scroll", () => { lastY = scrollY; }, { passive: true });

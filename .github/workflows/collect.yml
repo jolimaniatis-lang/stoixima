@@ -72,7 +72,7 @@ jobs:
       - name: Σελίδα
         if: steps.due.outputs.go == '1'
         run: |
-          mkdir site && cp -r index.html app.js theme.js bets.js bets-core.js ocr sw.js manifest.webmanifest icons fonts flags img data site/
+          mkdir site && cp -r index.html app.js theme.js bets.js bets-core.js live.js ocr sw.js manifest.webmanifest icons fonts flags img data site/
           rm -f site/data/base.sqlite
       - if: steps.due.outputs.go == '1'
         uses: actions/upload-pages-artifact@v3
