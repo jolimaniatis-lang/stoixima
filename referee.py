@@ -24,7 +24,11 @@ MIN = 5
 class Book:
     def __init__(self, db):
         self.by, C = {}, {}
-        for x in db.execute(ROWS): self.by.setdefault(x[0], []).append(x); C.setdefault(x[9], []).append(x)
+        rows = db.execute(ROWS).fetchall()
+        for x in rows: C.setdefault(x[9], []).append(x)
+        C = {c: v for c, v in C.items() if mean([x[2] + x[3] for x in v]) >= 1.5}      # λιγότερες σημαίνει ότι η πηγή δεν τις καταγράφει εκεί
+        for x in rows:
+            if x[9] in C: self.by.setdefault(x[0], []).append(x)
         self.C = {c: self.sums(v) for c, v in C.items() if len(v) >= 20}
         self.teams = {}
         for v in C.values():

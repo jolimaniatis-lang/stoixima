@@ -258,7 +258,7 @@ def main(out):
         except Exception as e: errors.append(f"σύνθεση {gid}: {type(e).__name__} {str(e)[:60]}")
     # διαιτητές: όλη η χρονιά, στις κορυφαίες διοργανώσεις και όπου έχει ήδη οριστεί διαιτητής σε επόμενο αγώνα
     comps = {c for c in TOP if c not in (569, 103, 14, 19, 27, 38)} | {c for c, s in want_logs.items() if s == 1} | {m["comp"] for m in deep if m.get("official")}
-    old_refs = db.execute(f"select id from games where sport=1 and comp in ({','.join(map(str, comps))}) and at>? and id not in (select game from refs) order by at desc limit ?", ((now - timedelta(HISTORY)).isoformat()[:16], int(os.environ.get("LOGS", 700)))).fetchall()
+    old_refs = db.execute(f"select id from games where sport=1 and comp in ({','.join(map(str, comps))}) and at>? and id not in (select game from refs) order by at desc limit ?", ((now - timedelta(HISTORY)).isoformat()[:16], int(os.environ.get("LOGS", 1800)))).fetchall()
     for (gid,) in old_refs:
         if late(24): errors.append("όριο χρόνου στους διαιτητές"); break
         try: referee.save(db, gid, get("game/", gameId=gid)["game"])
